@@ -41,6 +41,7 @@ namespace AutoHideHost
             this.Monitor.Log($"AutoHideHost v{this.ModManifest.Version} 已加载", LogLevel.Info);
             this.Monitor.Log($"配置: 隐藏={Config.HideMethod}, 暂停={Config.PauseWhenEmpty}, 即时睡眠={Config.InstantSleepWhenReady}", LogLevel.Info);
 
+            helper.Events.GameLoop.GameLaunched += OnGameLaunched;
             helper.Events.GameLoop.SaveLoaded += OnSaveLoaded;
             helper.Events.GameLoop.DayStarted += OnDayStarted;
             helper.Events.GameLoop.UpdateTicked += OnUpdateTicked;
@@ -52,6 +53,16 @@ namespace AutoHideHost
             helper.Events.Player.Warped += OnWarped;  // 监控房主传送
 
             RegisterCommands();
+        }
+
+        private void OnGameLaunched(object sender, GameLaunchedEventArgs e)
+        {
+            var menu = this.Helper.ModRegistry.GetApi<IGenericModConfigMenuApi>("spacechase0.GenericModConfigMenu");
+            if (menu != null)
+            {
+                ConfigMenu.Register(menu, this.ModManifest, () => this.Config,
+                    () => this.Helper.WriteConfig(this.Config), key => this.Helper.Translation.Get(key));
+            }
         }
 
         private void OnSaveLoaded(object sender, SaveLoadedEventArgs e)
@@ -74,9 +85,8 @@ namespace AutoHideHost
 
         private void OnDayStarted(object sender, DayStartedEventArgs e)
         {
-            if (!Context.IsMainPlayer || !Config.Enabled || !Config.AutoHideDaily)
+            if (!Context.IsMainPlayer)
                 return;
-            HideHost();
             hasTriggeredSleep = false;
             isSleepInProgress = false;
             handledReadyCheck = false;  // v1.4.0: 重置ReadyCheck标志
@@ -84,6 +94,11 @@ namespace AutoHideHost
             // v1.2.0: 重置事件跳过标志
             lastSkippedEventId = null;
             lastSkipTime = null;
+
+            if (!Config.Enabled || !Config.AutoHideDaily)
+                return;
+
+            HideHost();
 
             // v1.1.9: 每天开始时启动守护窗口（防止玩家一直在线导致窗口过期）
             if (Config.PreventHostFarmWarp)

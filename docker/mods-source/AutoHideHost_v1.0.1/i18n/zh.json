@@ -1,0 +1,10 @@
+{
+  "Enabled.name": "启用房主挂机",
+  "Enabled.tooltip": "保存后生效。要立即隐藏房主或回到农场，可在 SMAPI 控制台输入 hidehost 或 showhost。",
+  "AutoHideOnLoad.name": "进入农场时隐藏房主",
+  "AutoHideOnLoad.tooltip": "打开农场存档时，将房主移到配置好的挂机位置。",
+  "AutoHideDaily.name": "每天早上隐藏房主",
+  "AutoHideDaily.tooltip": "新的一天开始时，将房主移回挂机位置。",
+  "InstantSleepWhenReady.name": "朋友都上床后自动睡觉",
+  "InstantSleepWhenReady.tooltip": "至少有一位朋友在线，且所有在线朋友都上床后，房主会自动上床。"
+}
