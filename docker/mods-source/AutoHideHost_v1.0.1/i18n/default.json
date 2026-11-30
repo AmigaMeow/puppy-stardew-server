@@ -1,0 +1,10 @@
+{
+  "Enabled.name": "Enable host automation",
+  "Enabled.tooltip": "Apply host automation after saving. To move the host immediately, use hidehost or showhost in the SMAPI console.",
+  "AutoHideOnLoad.name": "Hide the host on farm load",
+  "AutoHideOnLoad.tooltip": "Move the host to the configured hiding spot when the farm opens.",
+  "AutoHideDaily.name": "Hide the host each morning",
+  "AutoHideDaily.tooltip": "Move the host back to the hiding spot at the start of each day.",
+  "InstantSleepWhenReady.name": "Sleep when farmhands are ready",
+  "InstantSleepWhenReady.tooltip": "Put the host to bed once all online farmhands are in bed. Requires at least one online farmhand."
+}
