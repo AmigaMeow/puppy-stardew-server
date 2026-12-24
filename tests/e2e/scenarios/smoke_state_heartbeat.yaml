@@ -1,0 +1,16 @@
+# 冒烟：状态文件在更新、字段符合合同（onlineCount 和 onlinePlayers 一致等），房主没卡住。
+schemaVersion: 1
+id: smoke_state_heartbeat
+title: 状态文件每秒更新，内容符合接口约定
+category: smoke
+tier: T1
+markers: [smoke]
+fixture: current
+actions:
+- {action: sleep, seconds: 10}
+expect:
+  final_state: [ACTIVE, IDLE_PAUSED]
+  max_stuck_seconds: 30
+  forbidden_events: [safe_mode_enter, restart_requested]
+timeout_seconds: 60
+confidence: high

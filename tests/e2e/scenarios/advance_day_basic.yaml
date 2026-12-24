@@ -1,0 +1,19 @@
+schemaVersion: 1
+id: advance_day_basic
+title: 没人在线时让房主睡一晚，进入第二天
+category: smoke
+tier: T1
+markers: [smoke]
+fixture: current
+actions:
+- {action: advance_day}
+expect:
+  day_advanced: true
+  final_state: [ACTIVE, IDLE_PAUSED]
+  max_stuck_seconds: 60
+  required_events: [day_started, saved]
+  forbidden_events: [safe_mode_enter, restart_requested]
+  no_log_patterns: ['ERROR HostGuard\]', '\[HostGuard\].*处理出错']
+timeout_seconds: 420
+confidence: high
+notes: 用 test_sleep_host（只在 TestMode 下可用）。会改动存档日期，跑之前测试台会先做一次安全备份。

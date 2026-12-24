@@ -1,0 +1,29 @@
+schemaVersion: 1
+id: multi_sleep_race
+title: 两个客户端前后隔 20 秒睡觉，房主跟着进入第二天
+category: event
+tier: T2
+markers: []
+fixture: current
+actions:
+- action: bot
+  do: join
+  args: {count: 2}
+- {action: wait_online, count: 2, timeout_seconds: 180}
+- action: bot
+  do: sleep
+  args: {bot: 0}
+- {action: sleep, seconds: 20}
+- action: bot
+  do: sleep
+  args: {bot: 1}
+- {action: advance_day, timeout_seconds: 420}
+- {action: bot, do: leave}
+- {action: wait_online, count: 0, timeout_seconds: 60}
+expect:
+  day_advanced: true
+  max_stuck_seconds: 60
+  final_online_count: 0
+  forbidden_events: [safe_mode_enter, restart_requested]
+timeout_seconds: 900
+confidence: medium

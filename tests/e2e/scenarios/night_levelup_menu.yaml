@@ -1,0 +1,20 @@
+schemaVersion: 1
+id: night_levelup_menu
+title: 晚上弹升级菜单，房主不卡在菜单里
+category: menu
+tier: T1
+markers: [night]
+fixture: current
+preconditions: [host_levelup_pending]
+actions:
+- {action: advance_day, timeout_seconds: 420}
+expect:
+  day_advanced: true
+  seen_snapshot:
+  - {menuType: LevelUpMenu}
+  max_stuck_seconds: 60
+  final_state: [ACTIVE, IDLE_PAUSED]
+  forbidden_events: [safe_mode_enter, restart_requested]
+timeout_seconds: 600
+confidence: medium
+notes: 房主一般不干活，很难有升级；要先用 VNC 让房主攒够经验。menuType 名称按类名 LevelUpMenu 假定。

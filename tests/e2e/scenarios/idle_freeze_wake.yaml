@@ -1,0 +1,26 @@
+schemaVersion: 1
+id: idle_freeze_wake
+title: 实验性空闲冻结后，客户端加入能在 45 秒内唤醒
+category: idle
+tier: T2
+markers: [experimental, slow]
+fixture: current
+preconditions: [idle_freeze_enabled]
+actions:
+- {action: wait_state, states: [IDLE_PAUSED], timeout_seconds: 120}
+- action: supervisor_status
+  expect: {frozen: true}
+  timeout_seconds: 900
+- action: bot
+  do: join
+  args: {count: 1, mode: ip}
+  timeout_seconds: 45
+- {action: wait_online, count: 1, timeout_seconds: 45}
+- {action: bot, do: leave}
+- {action: wait_online, count: 0, timeout_seconds: 60}
+expect:
+  final_online_count: 0
+  forbidden_events: [restart_requested]
+timeout_seconds: 1500
+confidence: low
+notes: 唤醒靠 /proc/net/udp(6) 里 24642 那行的 rx_queue（单位是字节，不是包数，而且内核统计可能不准）。客户端等房主大约 45 秒就超时，所以加入和在线都只给 45 秒。冻结默认关闭。

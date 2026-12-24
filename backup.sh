@@ -5,6 +5,17 @@
 # =============================================================================
 # This script backs up your Stardew Valley save files.
 # 此脚本备份您的星露谷物语存档文件。
+#
+# Usage / 用法:
+#   ./backup.sh            When the server container is running and its Supervisor is on
+#                          (SUPERVISOR_ENABLED, default true), ask the Supervisor for a backup
+#                          (cli.js backup-now; it goes to data/backups/hostguard/manual/).
+#                          Otherwise the old behaviour below.
+#                          服务器容器在运行、而且 Supervisor 开着（SUPERVISOR_ENABLED，默认 true）时，
+#                          让 Supervisor 做备份（cli.js backup-now，放在 data/backups/hostguard/manual/）；
+#                          否则按下面原来的做法。
+#   ./backup.sh --legacy   Always the old behaviour: tar data/saves into ./backups/, keep the last 7.
+#                          一直用原来的做法：把 data/saves 打包到 ./backups/，保留最近 7 份。
 # =============================================================================
 
 set -e
@@ -146,6 +157,68 @@ show_restore_instructions() {
 }
 
 # =============================================================================
+# Supervisor backup (spec §8.5: keep this entry, let it call the Supervisor)
+# 交给 Supervisor 做备份（规格 §8.5：保留这个入口，内部转调 Supervisor）
+# =============================================================================
+
+SERVER_CONTAINER="puppy-stardew"     # container_name of the stardew-server service
+SERVER_SERVICE="stardew-server"
+SUPERVISOR_CLI="/home/steam/supervisor/cli.js"
+PROJECT_DIR="$(cd "$(dirname "$0")" && pwd)"
+
+compose_cmd() {
+    if docker compose version >/dev/null 2>&1; then
+        docker compose -f "$PROJECT_DIR/docker-compose.yml" "$@"
+    else
+        docker-compose -f "$PROJECT_DIR/docker-compose.yml" "$@"
+    fi
+}
+
+# True when the server container runs and its Supervisor is switched on.
+supervisor_available() {
+    command -v docker >/dev/null 2>&1 || return 1
+    [ -f "$PROJECT_DIR/docker-compose.yml" ] || return 1
+    docker ps -q -f "name=^${SERVER_CONTAINER}\$" -f "status=running" 2>/dev/null | grep -q . || return 1
+    local enabled
+    enabled="$(compose_cmd exec -T "$SERVER_SERVICE" sh -c 'printf "%s" "${SUPERVISOR_ENABLED:-true}"; [ -f '"$SUPERVISOR_CLI"' ] || printf " missing"' 2>/dev/null)" || return 1
+    case "$enabled" in
+        *missing) return 1 ;;
+    esac
+    case "$(printf '%s' "$enabled" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')" in
+        0|false|no|off) return 1 ;;
+    esac
+    return 0
+}
+
+supervisor_backup() {
+    print_info "服务器在运行，Supervisor 已开启：让 Supervisor 备份当前存档 / Server running with the Supervisor on: asking it for a backup"
+    local out rc id
+    # -u steam: if the Supervisor is not answering, cli.js makes the backup itself; as steam the
+    # file belongs to the same user as every other backup.
+    # (set -e is on: keep a failure from ending the script before it is reported)
+    rc=0
+    out="$(compose_cmd exec -T -u steam "$SERVER_SERVICE" node "$SUPERVISOR_CLI" backup-now 2>&1)" || rc=$?
+    id="$(printf '%s\n' "$out" | sed -n 's/.*"id": *"\([^"]*\)".*/\1/p' | head -n 1)"
+    if [ "$rc" -ne 0 ] || [ -z "$id" ]; then
+        print_error "Supervisor 备份失败 / Supervisor backup failed (exit $rc):"
+        printf '%s\n' "$out" | tail -n 20
+        echo ""
+        echo "原来的做法（在宿主机上打包 data/saves）仍然可以用 / The old host-side backup still works:"
+        echo "   ./backup.sh --legacy"
+        exit 1
+    fi
+    print_success "备份完成 / Backup created: data/backups/hostguard/$id"
+    echo ""
+    echo "  容器内 / in the container: /home/steam/.local/share/puppy-stardew/backups/hostguard/$id"
+    echo "  只备份当前存档（面板“房主状态”→“HostGuard 备份”里能看到和恢复）；要把整个 data/saves 打包到 ./backups/，用 ./backup.sh --legacy"
+    echo "  Only the current save is backed up (listed and restorable on the panel, HostGuard backups);"
+    echo "  to tar the whole data/saves into ./backups/ use ./backup.sh --legacy"
+    echo ""
+    echo -e "${GREEN}${BOLD}✨ Backup complete!${NC}"
+    echo ""
+}
+
+# =============================================================================
 # Main Script
 # =============================================================================
 
@@ -172,4 +245,23 @@ main() {
 }
 
 # Run main function
+LEGACY=false
+for arg in "$@"; do
+    case "$arg" in
+        --legacy) LEGACY=true ;;
+        -h|--help)
+            awk 'NR > 1 && !/^#/ {exit} NR > 1 {print}' "$0"
+            exit 0 ;;
+        *)
+            print_error "Unknown argument / 不认识的参数: $arg (./backup.sh --help)"
+            exit 2 ;;
+    esac
+done
+
+if [ "$LEGACY" != "true" ] && supervisor_available; then
+    print_header
+    supervisor_backup
+    exit 0
+fi
+
 main

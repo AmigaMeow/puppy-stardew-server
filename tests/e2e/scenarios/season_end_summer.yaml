@@ -1,0 +1,23 @@
+# 由 tools/enumerate_scenarios.py 生成，不要手改；改 tests/e2e/e2elib/catalog.py 后重新生成。
+schemaVersion: 1
+id: season_end_summer
+title: summer 28 日过夜，进入 fall 1 日
+category: season
+tier: T1
+markers: []
+fixture: date_summer_28
+preconditions: []
+actions:
+- {action: advance_day}
+expect:
+  day_advanced: true
+  final_date: {season: fall, day: 1, year_delta: 0}
+  max_stuck_seconds: 60
+  final_state: [ACTIVE, IDLE_PAUSED]
+  required_events: [day_started, saved]
+  forbidden_events: [safe_mode_enter, restart_requested]
+  no_log_patterns: ['ERROR HostGuard\]', '\[HostGuard\].*处理出错', 联机服务状态异常]
+timeout_seconds: 600
+confidence: high
+notes: 夏 28 是月光水母节；这里用 debug 直接设到 28 日，节日数据不会加载，只测换季。节日见 festival_day_summer28。
+generated_by: tools/enumerate_scenarios.py

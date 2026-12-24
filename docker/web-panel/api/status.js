@@ -283,6 +283,7 @@ function collectStatus(req = null) {
     if (fs.existsSync(modsDir)) {
       status.modCount = fs.readdirSync(modsDir)
         .filter(f => {
+          if (f.startsWith('.')) return false; // parked folders are ignored by SMAPI
           const manifestPath = `${modsDir}/${f}/manifest.json`;
           return fs.existsSync(manifestPath);
         }).length;

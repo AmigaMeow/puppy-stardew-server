@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "tick": 900,
+  "wallClockUtc": "2026-12-16T07:00:00.000Z",
+  "pid": 4321,
+  "state": "WAIT_SLEEP",
+  "since": "2026-12-16T06:58:00.000Z",
+  "onlineCount": 2,
+  "onlinePlayers": ["Alice"],
+  "date": { "season": "spring", "day": 13, "year": 1, "time": 2400, "dayNumber": 13 },
+  "snapshot": {
+    "location": "FarmHouse", "tileX": 9, "tileY": 9, "inBed": true, "isPaused": false,
+    "menuType": null, "dialogueUp": false, "dialogueHash": null,
+    "eventId": null, "eventSkippable": null, "eventCommandIndex": null, "isFestivalEvent": false,
+    "isFestivalDay": true, "festivalId": "spring13", "inFestival": false,
+    "minigame": null, "readyChecks": ["sleep"], "netReady": false, "saveName": "Farm_123456789"
+  },
+  "noProgressSeconds": 75,
+  "lastFingerprintId": null,
+  "recovery": null,
+  "safeMode": false,
+  "policy": { "festivalPolicy": "attend", "eventPolicy": "play", "overrideExpiresUtc": null },
+  "versions": { "game": "1.6.15", "smapi": "4.5.2", "hostguard": "1.0.0", "rules": 3 },
+  "degraded": []
+}

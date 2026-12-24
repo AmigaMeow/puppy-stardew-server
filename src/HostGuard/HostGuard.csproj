@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    HostGuard: headless-host helper for Puppy Stardew Server.
+    Build needs a local Stardew Valley 1.6.x + SMAPI 4.x install (the game DLLs are never
+    committed). Pathoschild.Stardew.ModBuildConfig finds the game automatically on most
+    machines; otherwise pass -p:GamePath=/path/to/Stardew\ Valley. See README.md.
+
+    The game-independent logic lives in ../HostGuard.Core (netstandard, tested offline);
+    its DLL is copied next to HostGuard.dll and loaded by SMAPI from the mod folder.
+
+    EnableHarmony=true: SMAPI ships Harmony (0Harmony.dll) itself, so this only adds a
+    compile reference. HostGuard uses one Harmony postfix, on ChatBox.receiveChatMessage,
+    because SMAPI 4 has no chat event and the chat commands (!help, !unstick ...) need to
+    see players' chat lines. Nothing else is patched.
+  -->
+  <PropertyGroup>
+    <AssemblyName>HostGuard</AssemblyName>
+    <RootNamespace>HostGuard</RootNamespace>
+    <Version>1.0.0</Version>
+    <TargetFramework>net6.0</TargetFramework>
+    <CheckEolTargetFramework>false</CheckEolTargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>annotations</Nullable>
+    <EnableHarmony>true</EnableHarmony>
+    <EnableModDeploy>false</EnableModDeploy>
+    <EnableModZip>false</EnableModZip>
+    <ModFolderName>HostGuard</ModFolderName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Pathoschild.Stardew.ModBuildConfig" Version="4.4.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../HostGuard.Core/HostGuard.Core.csproj" />
+  </ItemGroup>
+</Project>

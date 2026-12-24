@@ -34,7 +34,9 @@ services:
     image: puppy-stardew-server:local
     container_name: puppy-stardew-init
     user: root
-    entrypoint: ["/home/steam/scripts/init-container.sh"]
+    # Root-owned copy (root:root 755), not writable by the steam user
+    # root 所有的那一份（root:root 755），steam 用户改不了
+    entrypoint: ["/usr/local/lib/puppy-stardew/init-container.sh"]
     environment:
       - USE_GPU=${USE_GPU:-false}
     volumes:
@@ -59,18 +61,28 @@ services:
     # Steam Guard 交互模式
     stdin_open: true
     tty: true
+    # docker stop waits this long before killing the container (STOP_GRACE_PERIOD in .env,
+    # default 40s). The game gets GAME_STOP_GRACE seconds (default 20) to exit, and the
+    # Supervisor and the other helpers need some more; keep this at least 15 seconds longer.
+    # docker stop 最多等这么久再强制结束容器（.env 里的 STOP_GRACE_PERIOD，默认 40s）。
+    # 游戏自己退出的时间是 GAME_STOP_GRACE（默认 20 秒），Supervisor 等也要时间收尾，这里至少要比它多 15 秒。
+    stop_grace_period: ${STOP_GRACE_PERIOD:-40s}
 
     # Environment variables (configured in .env file)
     # 环境变量（在 .env 文件中配置）
     environment:
-      # Steam credentials - REQUIRED
-      # Steam 凭证 - 必需
-      - STEAM_USERNAME=${STEAM_USERNAME}
-      - STEAM_PASSWORD=${STEAM_PASSWORD}
+      # Steam credentials - needed only to DOWNLOAD the game (first start) and for
+      # ./update.sh game. Once data/game holds the game, the server starts without them.
+      # Steam 凭证 - 只有下载游戏（首次启动）和 ./update.sh game 时需要；游戏下载好以后不填也能启动。
+      - STEAM_USERNAME=${STEAM_USERNAME:-}
+      - STEAM_PASSWORD=${STEAM_PASSWORD:-}
 
       # Steam Guard code - OPTIONAL (for easier first-time auth)
       # Steam Guard 验证码 - 可选（简化首次验证）
       - STEAM_GUARD_CODE=${STEAM_GUARD_CODE:-}
+      # true = throw away the Steam login session saved in data/steam before the next download
+      # true = 下次下载前清掉 data/steam 里保存的 Steam 登录会话（换账号或会话坏了时用）
+      - STEAM_CLEAR_SESSION=${STEAM_CLEAR_SESSION:-false}
 
       # VNC settings - OPTIONAL (for first-time setup)
       # VNC 设置 - 可选（用于首次设置）
@@ -86,6 +98,9 @@ services:
       # GPU rendering - OPTIONAL (default: false)
       # GPU 渲染 - 可选（默认：禁用）
       - USE_GPU=${USE_GPU:-false}
+      # Software Mesa driver override - OPTIONAL (empty = default llvmpipe; set softpipe if newer CPUs hit LLVM 15 errors)
+      # 软渲染驱动覆盖 - 可选（留空默认 llvmpipe；新款云 CPU 若报 LLVM 15 错误可设为 softpipe）
+      - GALLIUM_DRIVER=${GALLIUM_DRIVER:-}
 
       # Display resolution - OPTIONAL (default: 1280x720@60Hz)
       # 显示分辨率 - 可选（默认：1280x720@60Hz）
@@ -105,10 +120,13 @@ services:
       - BACKUP_HOUR=${BACKUP_HOUR:-4}
       - BACKUP_COMPRESSION_LEVEL=${BACKUP_COMPRESSION_LEVEL:-1}
 
-      # Crash auto-restart - OPTIONAL (default: disabled)
-      # 崩溃自动重启 - 可选（默认：禁用）
+      # Crash auto-restart - OPTIONAL (default: disabled; recommended with the Supervisor, see .env.example)
+      # 崩溃自动重启 - 可选（默认：禁用；开着 Supervisor 时建议打开，见 .env.example）
       - ENABLE_CRASH_RESTART=${ENABLE_CRASH_RESTART:-false}
       - MAX_CRASH_RESTARTS=${MAX_CRASH_RESTARTS:-5}
+      # Seconds the game gets to exit on docker stop (at least 2; keep STOP_GRACE_PERIOD larger)
+      # docker stop 时给游戏多少秒自己退出（最少 2；上面的 STOP_GRACE_PERIOD 要比它大 15 秒以上）
+      - GAME_STOP_GRACE=${GAME_STOP_GRACE:-20}
 
       # Save selection - OPTIONAL (default: auto-detect)
       # 存档选择 - 可选（默认：自动检测）
@@ -117,6 +135,103 @@ services:
       # Public join IP shown in dashboard - OPTIONAL
       # 仪表盘显示的公网联机 IP - 可选
       - PUBLIC_IP=${PUBLIC_IP:-}
+      # HostGuard - OPTIONAL. Empty = use Mods/HostGuard/config.json (all on by default)
+      # HostGuard - 可选。留空 = 按 Mods/HostGuard/config.json（默认全部开启）
+      - HOSTGUARD_AUTOLOAD=${HOSTGUARD_AUTOLOAD:-}
+      - HOSTGUARD_FESTIVALS=${HOSTGUARD_FESTIVALS:-}
+      - HOSTGUARD_SKIP_EVENTS=${HOSTGUARD_SKIP_EVENTS:-}
+      - HOSTGUARD_WEDDINGS=${HOSTGUARD_WEDDINGS:-}
+      - HOSTGUARD_LANG=${HOSTGUARD_LANG:-}
+
+      # HostGuard on/off and mod-stack switching (see .env.example)
+      # HostGuard 总开关与模组组合切换（说明见 .env.example）
+      - HOSTGUARD_ENABLED=${HOSTGUARD_ENABLED:-true}
+      - DISABLE_AUTOHIDEHOST=${DISABLE_AUTOHIDEHOST:-}
+      - MODSTACK_BACKUP=${MODSTACK_BACKUP:-true}
+      - MODSTACK_BACKUP_KEEP=${MODSTACK_BACKUP_KEEP:-10}
+      # Online rules.json editing in the panel (off by default)
+      # 面板里在线编辑 rules.json（默认关闭）
+      - HOSTGUARD_PANEL_RULES_EDIT=${HOSTGUARD_PANEL_RULES_EDIT:-false}
+      # HostGuard run/data folders inside the container (normally leave empty)
+      # HostGuard 在容器内的运行/数据目录（一般留空）
+      - HOSTGUARD_RUN_DIR=${HOSTGUARD_RUN_DIR:-}
+      - HOSTGUARD_DATA_DIR=${HOSTGUARD_DATA_DIR:-}
+
+      # IP joining (phone players need it): sets ipConnectionsEnabled in startup_preferences
+      # IP 直连（手机玩家需要）：启动前设置 startup_preferences 里的 ipConnectionsEnabled
+      - ALLOW_IP_CONNECTIONS=${ALLOW_IP_CONNECTIONS:-true}
+
+      # Game version lock - OPTIONAL (pins in docker/versions.env)
+      # 游戏版本锁定 - 可选（锁定的版本在 docker/versions.env）
+      - GAME_BUILD_PIN=${GAME_BUILD_PIN:-}
+      - GAME_BUILD_STRICT=${GAME_BUILD_STRICT:-false}
+      - VERSION_LOCK_ACTION=${VERSION_LOCK_ACTION:-disable-hostguard}
+      # How many game snapshots ./update.sh keeps (the newest one of the locked version is extra)
+      # ./update.sh 保留几份游戏快照（锁定版本最新的那份另外保留）
+      - GAME_SNAPSHOT_KEEP=${GAME_SNAPSHOT_KEEP:-3}
+      # ./update.sh game: reinstall SMAPI when the update left it incomplete (false = only report)
+      # ./update.sh game 更新后 SMAPI 文件不完整时自动重装（false = 只提示）
+      - GAME_UPDATE_SMAPI_REPAIR=${GAME_UPDATE_SMAPI_REPAIR:-true}
+
+      # HostGuard Supervisor (heartbeat, limited restarts, backups, notifications).
+      # Its API listens on 127.0.0.1 inside the container only and is NOT published below.
+      # HostGuard 监督进程。它的 API 只在容器内 127.0.0.1 上监听，下面的端口映射里故意没有它。
+      - SUPERVISOR_ENABLED=${SUPERVISOR_ENABLED:-true}
+      - SUPERVISOR_HEARTBEAT_TIMEOUT=${SUPERVISOR_HEARTBEAT_TIMEOUT:-60}
+      - SUPERVISOR_HOSTGUARD_FIRST_HEARTBEAT_SEC=${SUPERVISOR_HOSTGUARD_FIRST_HEARTBEAT_SEC:-300}
+      - SUPERVISOR_AUTO_RESTART=${SUPERVISOR_AUTO_RESTART:-true}
+      - SUPERVISOR_RESTART_MAX=${SUPERVISOR_RESTART_MAX:-5}
+      - SUPERVISOR_RESTART_WINDOW=${SUPERVISOR_RESTART_WINDOW:-3600}
+      - SUPERVISOR_RESTART_DELAY=${SUPERVISOR_RESTART_DELAY:-10}
+      - SUPERVISOR_API_PORT=${SUPERVISOR_API_PORT:-18701}
+      - SUPERVISOR_API_TOKEN=${SUPERVISOR_API_TOKEN:-}
+      - SUPERVISOR_CHAT_RESTART_COOLDOWN=${SUPERVISOR_CHAT_RESTART_COOLDOWN:-1800}
+      - SUPERVISOR_RESTORE_MAX_AGE=${SUPERVISOR_RESTORE_MAX_AGE:-1800}
+      # Co-op load: seconds after game start before the load counts as failed; restarts before
+      # HALTED (0 = only notify, as before); also require UDP 24642 to be listening.
+      # 联机加载：游戏启动多少秒后还没进入联机算失败；进入 HALTED 前重启几次（0 = 只发通知，和以前一样）；
+      # 是否还要求 UDP 24642 在监听。
+      - SUPERVISOR_COOP_LOAD_TIMEOUT=${SUPERVISOR_COOP_LOAD_TIMEOUT:-600}
+      - SUPERVISOR_COOP_LOAD_RETRIES=${SUPERVISOR_COOP_LOAD_RETRIES:-2}
+      - SUPERVISOR_COOP_UDP_CHECK=${SUPERVISOR_COOP_UDP_CHECK:-true}
+      # Roll the save back to the newest good backup when it fails to load (off by default),
+      # at most once per window (seconds).
+      # 存档加载不了时自动换回最近一份好的备份（默认关），每个时间窗口（秒）最多一次。
+      - SUPERVISOR_AUTO_ROLLBACK=${SUPERVISOR_AUTO_ROLLBACK:-false}
+      - SUPERVISOR_AUTO_ROLLBACK_WINDOW=${SUPERVISOR_AUTO_ROLLBACK_WINDOW:-86400}
+      # No rollback when the software changed since the last good load (see .env.example)
+      # 上次正常加载以后软件变了就不回退（见 .env.example）
+      - SUPERVISOR_AUTO_ROLLBACK_SOFTWARE_CHECK=${SUPERVISOR_AUTO_ROLLBACK_SOFTWARE_CHECK:-true}
+      # Time limit (seconds) for applying a pending backup restore before the game starts
+      # 游戏启动前恢复备份的时间上限（秒）
+      - PRE_GAME_RESTORE_TIMEOUT=${PRE_GAME_RESTORE_TIMEOUT:-900}
+      # Game-day backups (data/backups/hostguard/)
+      # 按游戏日备份（data/backups/hostguard/）
+      - BACKUP_ON_GAME_DAY=${BACKUP_ON_GAME_DAY:-true}
+      - BACKUP_DAILY_KEEP=${BACKUP_DAILY_KEEP:-14}
+      - BACKUP_KEEP_SEASON_END=${BACKUP_KEEP_SEASON_END:-true}
+      # Off-site backup copy: none | rclone | rsync | command
+      # 异地备份：none | rclone | rsync | command
+      - OFFSITE_BACKUP=${OFFSITE_BACKUP:-none}
+      - OFFSITE_RCLONE_REMOTE=${OFFSITE_RCLONE_REMOTE:-}
+      - OFFSITE_RSYNC_TARGET=${OFFSITE_RSYNC_TARGET:-}
+      - OFFSITE_COMMAND=${OFFSITE_COMMAND:-}
+      - OFFSITE_TIMEOUT=${OFFSITE_TIMEOUT:-1800}
+      - DISK_LOW_MB=${DISK_LOW_MB:-1024}
+      # Notifications (all empty = none sent)
+      # 通知（都留空就不发）
+      - NOTIFY_WEBHOOK_URL=${NOTIFY_WEBHOOK_URL:-}
+      - NOTIFY_DISCORD_WEBHOOK_URL=${NOTIFY_DISCORD_WEBHOOK_URL:-}
+      - NOTIFY_TELEGRAM_BOT_TOKEN=${NOTIFY_TELEGRAM_BOT_TOKEN:-}
+      - NOTIFY_TELEGRAM_CHAT_ID=${NOTIFY_TELEGRAM_CHAT_ID:-}
+      - NOTIFY_LANG=${NOTIFY_LANG:-zh}
+      - NOTIFY_SERVER_NAME=${NOTIFY_SERVER_NAME:-}
+      # Experimental idle freeze (off by default)
+      # 实验性空闲冻结（默认关闭）
+      - IDLE_FREEZE=${IDLE_FREEZE:-false}
+      - IDLE_FREEZE_AFTER_SECONDS=${IDLE_FREEZE_AFTER_SECONDS:-600}
+      - IDLE_FREEZE_MAX_HOURS=${IDLE_FREEZE_MAX_HOURS:-24}
+
       - MANAGER_URL=${MANAGER_URL:-http://stardew-manager:18700}
       - MANAGER_SECRET=${MANAGER_SECRET:-}
       - API_RATE_LIMIT=${API_RATE_LIMIT:-}
@@ -140,7 +255,9 @@ services:
 
       # Web management panel (OPTIONAL - for web-based control)
       # Web 管理面板（可选 - 用于网页控制）
-      - "18642:18642/tcp"
+      # Set PANEL_BIND_HOST=127.0.0.1 on a public server and reach it over an SSH tunnel
+      # 公网服务器建议设 PANEL_BIND_HOST=127.0.0.1，再通过 SSH 隧道访问
+      - "${PANEL_BIND_HOST:-0.0.0.0}:18642:18642/tcp"
 
     # Persistent data volumes (bind mounts)
     # 持久化数据卷（绑定挂载）
@@ -157,6 +274,12 @@ services:
       - ./data/logs:/home/steam/.local/share/puppy-stardew/logs:rw
       - ./data/backups:/home/steam/.local/share/puppy-stardew/backups:rw
       - ./data/panel:/home/steam/web-panel/data:rw
+      # Off-site backup tools (OPTIONAL): rclone is not in the image; to use OFFSITE_BACKUP=rclone,
+      # mount your own rclone binary and config. For OFFSITE_BACKUP=rsync over ssh, mount a key.
+      # 异地备份工具（可选）：镜像不带 rclone，要用 rclone 就自己挂载程序和配置；rsync 走 ssh 时挂载密钥。
+      # - ./data/rclone/rclone:/usr/local/bin/rclone:ro
+      # - ./data/rclone/config:/home/steam/.config/rclone:ro
+      # - ./data/ssh:/home/steam/.ssh:ro
       # Custom mods volume (OPTIONAL - place your mods here)
       # 自定义模组卷（可选 - 将您的模组放在这里）
       # Supports: mod directories or .zip files
@@ -228,8 +351,12 @@ services:
 # Docker Secrets (OPTIONAL - more secure alternative to .env)
 # Docker Secrets（可选 - 比 .env 更安全的替代方案）
 #
-# To use secrets instead of .env:
-# 使用 secrets 代替 .env：
+# To use secrets instead of .env (the entrypoint reads /run/secrets/steam_username and
+# /run/secrets/steam_password when the env vars are empty; the files must be readable by
+# UID 1000). Like STEAM_PASSWORD, they are only needed to download or update the game.
+# 使用 secrets 代替 .env（环境变量为空时，启动脚本读取 /run/secrets/steam_username 和
+# /run/secrets/steam_password；文件要能被 UID 1000 读取）。和 STEAM_PASSWORD 一样，只有下载或
+# 更新游戏时才需要。
 #
 # 1. Create secret files:
 #    echo "your_username" > secrets/steam_username.txt

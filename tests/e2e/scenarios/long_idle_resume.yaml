@@ -1,0 +1,17 @@
+schemaVersion: 1
+id: long_idle_resume
+title: 没人在线挂 30 分钟，房主一直是暂停状态，心跳正常
+category: idle
+tier: T1
+markers: [slow]
+fixture: current
+actions:
+- {action: wait_state, states: [IDLE_PAUSED], timeout_seconds: 120}
+- {action: sleep, seconds: 1800}
+expect:
+  final_state: IDLE_PAUSED
+  max_stuck_seconds: 0
+  forbidden_events: [restart_requested, safe_mode_enter, escalate]
+timeout_seconds: 2100
+confidence: high
+notes: 规格里的 long_idle_resume 是“暂停数小时后再加入”；这里只测 30 分钟，加入的部分见 ip_join_bot。

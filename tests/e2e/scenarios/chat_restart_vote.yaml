@@ -1,0 +1,25 @@
+schemaVersion: 1
+id: chat_restart_vote
+title: 在线玩家过半同意 !restart，Supervisor 重启后回到联机
+category: chat
+tier: T2
+markers: [destructive]
+fixture: current
+preconditions: [restart_budget]
+actions:
+- action: bot
+  do: join
+  args: {count: 1}
+- {action: wait_online, count: 1, timeout_seconds: 120}
+- action: bot
+  do: chat
+  args: {bot: 0, text: '!restart'}
+- {action: wait_event, type: restart_requested, timeout_seconds: 120}
+- {action: wait_restart, timeout_seconds: 900}
+expect:
+  pid_changed: true
+  required_events: [chat_command, restart_requested]
+  final_state: [ACTIVE, IDLE_PAUSED]
+timeout_seconds: 1200
+confidence: low
+notes: 只有一个测试客户端在线，发起人自己就算过半。投票的具体写法（要不要再发 yes）合同里没定，按“发起即一票”写的。客户端等房主大约 45 秒就会超时断开，重启后要重新加入。

@@ -1,0 +1,19 @@
+schemaVersion: 1
+id: mail_letter_menu
+title: 房主开着一封信，HostGuard 能把它关掉
+category: menu
+tier: T1
+markers: []
+fixture: current
+preconditions: [host_letter_open]
+actions:
+- {action: wait_state, states: [ACTIVE, IDLE_PAUSED], timeout_seconds: 120}
+expect:
+  seen_snapshot:
+  - {menuType: LetterViewerMenu}
+  max_stuck_seconds: 60
+  final_state: [ACTIVE, IDLE_PAUSED]
+  forbidden_events: [safe_mode_enter, restart_requested]
+timeout_seconds: 180
+confidence: medium
+notes: 先用 VNC 打开信箱里的一封信再开始。menuType 名称按类名 LetterViewerMenu 假定。

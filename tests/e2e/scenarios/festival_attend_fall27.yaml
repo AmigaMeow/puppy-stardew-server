@@ -1,0 +1,46 @@
+# 由 tools/enumerate_scenarios.py 生成，不要手改；改 tests/e2e/e2elib/catalog.py 后重新生成。
+schemaVersion: 1
+id: festival_attend_fall27
+title: 万灵节：一个测试客户端参加，房主跟进去、走完、回家
+category: festival
+tier: T2
+markers: [slow]
+fixture: day_before_fall27
+preconditions: []
+actions:
+- action: bot
+  do: join
+  args: {count: 1}
+- {action: wait_online, count: 1, timeout_seconds: 120}
+- action: bot
+  do: sleep
+  args: {bot: 0}
+- {action: advance_day}
+- action: console
+  name: world_settime
+  args: ['2200']
+- action: bot
+  do: enter_festival
+  args: {bot: 0}
+- {action: wait_event, type: festival_start, timeout_seconds: 180}
+- action: bot
+  do: leave_festival
+  args: {bot: 0}
+- {action: wait_event, type: festival_end, timeout_seconds: 2400}
+- action: wait_state
+  states: [ACTIVE, IDLE_PAUSED]
+  timeout_seconds: 300
+- {action: bot, do: leave}
+- {action: wait_online, count: 0, timeout_seconds: 60}
+expect:
+  day_advanced: true
+  max_stuck_seconds: 120
+  final_state: [ACTIVE, IDLE_PAUSED]
+  final_online_count: 0
+  required_events: [festival_start, festival_end]
+  forbidden_events: [safe_mode_enter, restart_requested]
+  no_log_patterns: ['ERROR HostGuard\]', '\[HostGuard\].*处理出错', 联机服务状态异常]
+timeout_seconds: 3600
+confidence: medium
+notes: 入场时间按 2200 设置。客户端离开节日后等 festival_end；节日兜底大约 33 分钟，所以等待上限给 40 分钟。 夜间节日的入场时间和主活动没有实测过。
+generated_by: tools/enumerate_scenarios.py

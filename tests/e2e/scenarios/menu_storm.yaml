@@ -1,0 +1,18 @@
+schemaVersion: 1
+id: menu_storm
+title: 晚上连续弹出货和升级菜单，房主都能处理
+category: menu
+tier: T1
+markers: [night]
+fixture: current
+preconditions: [shipping_bin_items, host_levelup_pending]
+actions:
+- {action: advance_day, timeout_seconds: 480}
+expect:
+  day_advanced: true
+  max_stuck_seconds: 60
+  final_state: [ACTIVE, IDLE_PAUSED]
+  forbidden_events: [safe_mode_enter, restart_requested]
+timeout_seconds: 600
+confidence: low
+notes: 规格 6.4 的 menu_storm。前提条件要手工准备。

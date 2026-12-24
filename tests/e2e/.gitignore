@@ -1,0 +1,5 @@
+# Run reports are local; only the frozen baseline is committed.
+reports/*
+!reports/baseline.json
+__pycache__/
+.pytest_cache/

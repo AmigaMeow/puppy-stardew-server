@@ -31,13 +31,16 @@
 
 > **本项目恢复活跃开发，欢迎社区贡献**——bug 修复、安全补丁、**新功能**统统欢迎，参见 [CONTRIBUTING.md](CONTRIBUTING.md)。基于 **MIT 许可证**开源：可自由使用、修改、再分发，**包括商业用途**。
 
-**这个项目是什么。** 一个 Docker 化的、**24/7 常驻的星露谷专用房主**。容器内运行真实游戏并充当联机房主，适合日常休闲联机以及让世界 24 小时保持在线。
+**这个项目是什么。** 一个 Docker 化的、**24/7 常驻的星露谷专用房主**。容器内运行真实游戏并充当联机房主，配合全新自研的开源模组 **HostGuard 1.0.0**、**Supervisor 监督进程** 与 **Web 管理面板**，适合日常休闲联机以及让世界 24 小时无人值守保持在线。
 
-**在依赖它之前，你必须理解的根本局限。** 星露谷没有真正的"专用服务器"概念——**房主是一个完整的游戏参与者**，而不是一个被动的服务器进程。每当游戏夺走房主的控制权（节日、不可跳过的事件、某些过场动画、强制动画）时，一个无人值守的无头房主就可能卡住，进而导致已连接的玩家也无法操作。捆绑的模组只能缓解常见情况（隐藏房主、即时睡眠、跳过*可跳过*的事件），但**无法彻底解决**——详见 [KNOWN_ISSUES.md](KNOWN_ISSUES.md)。其中，**节日和不可跳过的事件完全没有被处理**，且容器重启后目前需要手动重新加载一次存档才能重新初始化联机。任何能改进这些局限的想法和 PR 都格外欢迎。
+**架构现状与 HostGuard 改进。** 星露谷本身没有官方“无头专用服务器”——**房主是一个完整的游戏参与者**，当游戏夺走房主控制权（节日、婚礼、不可跳过的过场、弹窗）时，传统方案容易卡住，且旧版 `ServerAutoLoad` 重启后常需通过 VNC 手动重新加载才能初始化联机。现在内置的 **HostGuard（MIT，改编自 JunimoServer）** 已针对这些痛点做了系统性修复：
+- **免 VNC 自动联机加载**：启动时直接以联机房主模式（`multiplayerMode = 2`）加载存档并校验 `UDP 24642` 监听；
+- **节日 / 婚礼 / 过场自动化与卡住恢复**：覆盖 8 个主节日进场、倒计时（支持玩家 `!event` 跳过）、主活动启动、离场及超时强退兜底，并提供 L0–L5 分级卡住恢复与安全模式；
+- **外部 Supervisor 守护**：心跳监控、卡死受限重启与 `HALTED` 保护、按游戏日及季末自动备份、Discord/Telegram/Webhook 告警，以及 Web 面板“房主状态”页。
 
-**最适合的场景：** 想要一个 24/7 持久世界、并能接受偶尔人工介入的爱好者和社区部署。
+详见 [`docs/hostguard/`](docs/hostguard/README.md) 与 [KNOWN_ISSUES.md](KNOWN_ISSUES.md)。如你仍希望使用旧版模组组合，只需在 `.env` 设置 `HOSTGUARD_ENABLED=false` 即可无损切回。
 
-**如果你的目标只是"让几个朋友跨平台（PC / Mac / 安卓 / iOS）轻松一起玩"，** 那么"**真人当房主** + 虚拟局域网/中转层（让客户端通过 IP 穿过 NAT 加入）"的方案要稳健得多——因为房主端有真人，节日和事件都能自然处理，从而完全绕开上面这些引擎层面的局限。
+**最适合的场景：** 想要一个 24/7 持久世界、支持跨平台（PC / Mac / 安卓 / iOS）通过 IP 直连或 frp 中继联机的朋友群与社区部署。
 
 ---
 
@@ -69,12 +72,13 @@ graph TB
     subgraph "Docker容器"
         Entry[启动脚本]
         Steam[SteamCMD<br/>游戏下载器]
-        SMAPI[SMAPI 4.3.2<br/>模组加载器]
+        SMAPI[SMAPI 4.5.2<br/>模组加载器]
+        Sup[Supervisor<br/>心跳/备份/通知]
 
         subgraph "游戏模组"
+            HG[HostGuard v1.0.0<br/>自动联机 + 节日/过场/恢复]
             AHH[AutoHideHost v1.2.2<br/>即时睡眠 + 隐藏房主]
             AOS[Always On Server v1.20.3<br/>24/7自动化]
-            SAL[ServerAutoLoad v1.2.1<br/>自动加载存档]
             SLG[Skill Level Guard v1.4.0<br/>技能等级保护]
         end
 
@@ -94,20 +98,23 @@ graph TB
 
     VNC -.-> Entry
     Entry --> Steam
+    Entry --> Sup
     Steam --> SMAPI
+    SMAPI --> HG
     SMAPI --> AHH
     SMAPI --> AOS
-    SMAPI --> SAL
     SMAPI --> SLG
+    HG --> Game
     AHH --> Game
     AOS --> Game
-    SAL --> Game
     SLG --> Game
+    Sup -.-> Game
 
     Game -.-> Saves
     Game -.-> Config
     Steam -.-> SteamData
 
+    style HG fill:#98FB98
     style AHH fill:#90EE90
     style Game fill:#FFD700
     style SMAPI fill:#87CEEB
@@ -170,6 +177,27 @@ graph TB
 - **日志与状态修复**：改进分类日志、联机地址展示、在线人数统计和仪表盘运行状态。
 - **启动与运行环境修复**：清理一键脚本文案，完善无头音频默认配置，降低纯 Docker 环境中的噪声和误导信息。
 
+## 推荐云服务器（开箱即用）
+
+星露谷联机服务器需要一台拥有公网 IP 且可放行 **UDP 24642** 端口的 Linux（推荐 Ubuntu 22.04 / 24.04 LTS x86-64）云服务器。最低要求 **2 核 2GB 内存 / 20GB+ 磁盘**（不建议选 0.5G / 1G 内存机型，容易内存不足崩溃）；**4 人以上联机或安装大量自定义模组建议选择 2 核 4GB 及以上配置**。
+
+如果你还没有现成服务器，可以参考阿里云活动专区选购开箱即用的高性价比机型：
+
+👉 **[阿里云服务器优惠活动入口](https://www.aliyun.com/minisite/goods?userCode=9l3an8ag)**
+
+| 推荐机型 | 配置 | 参考活动价 | 适用场景 |
+|---|---|---|---|
+| **轻量应用服务器 2核2G** | 200M 峰值带宽、40GB ESSD 云盘 | **¥68/年起**（新人专享） | 2–4 人轻量联机、低成本尝鲜 |
+| **云服务器 ECS e 实例 2核2G** | 99 计划、续费同价 | **¥99/年起** | 长期 24/7 稳定常驻开服 |
+| **2核4G 及以上机型** | 更大内存余量 | 以活动页实时价格为准 | 4 人以上多人联机 / 安装较多自定义模组 |
+
+> 💡 **安全与选购提示**：
+> - 系统镜像选择 **Ubuntu 22.04 / 24.04 LTS** 即可，按下方“快速开始”一条命令就能跑起来；
+> - 在云厂商防火墙/安全组中，公网入站**只开放 `24642/UDP`（联机）与 `22/TCP`（SSH）**，管理面板 `18642` 与 VNC `5900` 建议在 `.env` 里绑定 `127.0.0.1` 后通过 SSH 隧道访问（详见 [`docs/hostguard/launch-checklist.md`](docs/hostguard/launch-checklist.md)）；
+> - 活动价格与规则以阿里云官网页面实时展示为准，上方入口包含项目推广链接，通过该链接选购可支持本项目持续维护。
+
+---
+
 ## 快速开始
 
 ### 观看一键部署演示
@@ -225,11 +253,13 @@ curl -sSL https://raw.githack.com/AmigaMeow/puppy-stardew-server/main/quick-star
 
 #### 步骤 1：创建工作目录和配置文件（无需访问 GitHub）
 
+> **注意**：下面这种做法用的是上游在 Docker Hub 上的预构建镜像 `truemanlive/puppy-stardew-server`，**里面没有本分支的 HostGuard 模组、Supervisor 和加固过的启动脚本**。要用这些功能，请获取本仓库的代码，用仓库里的 `docker-compose.yml`（`build: ./docker`，镜像名 `puppy-stardew-server:local`）在本地构建：`docker compose up -d --build`。
+
 ```bash
 # 创建工作目录
 mkdir -p ~/puppy-stardew && cd ~/puppy-stardew
 
-# 直接创建 docker-compose.yml（使用 Docker Hub 镜像）
+# 直接创建 docker-compose.yml（使用上游 Docker Hub 镜像，不含 HostGuard）
 cat > docker-compose.yml << 'EOF'
 version: '3.8'
 services:
@@ -379,6 +409,11 @@ docker attach puppy-stardew
 | **AutoHideHost** | v1.2.2 | 自定义模组 - 隐藏房主玩家并启用即时睡眠 | 无缝昼夜过渡 |
 | **ServerAutoLoad** | v1.2.1 | 自定义模组 - 启动时自动加载存档 | 无需手动VNC加载 |
 | **✨ Skill Level Guard** | v1.4.0 | **新版** - 防止Always On Server强制升到10级并实现自动启用 | 基于经验值精确计算等级 + Auto Mode自动启用 |
+| **HostGuard** | v1.0.0 | 自定义模组（MIT，改编自 JunimoServer）- 无人值守房主：联机自动加载、节日、婚礼、过场、卡住检测与 L0–L5 自动恢复、聊天命令 | 已预编译 `HostGuard.dll` / `HostGuard.Core.dll`（星露谷 1.6.15 + SMAPI 4.5.2），开箱即用；源码位于 `src/HostGuard/`，支持 `bash src/HostGuard/build.sh` 随时重编 |
+
+**HostGuard（默认启用）**：已随镜像预装针对 **Stardew Valley 1.6.15 + SMAPI 4.5.2** 正式编译并通过实机验证的 `HostGuard.dll` 与 `HostGuard.Core.dll`（免 VNC 重启自动联机 + UDP 24642 监听 + 每日/手动备份 + 全部 12 个节日日 T1 实机 E2E 18/18 通过；真人多端入场参加节日与聊天管理等 T2 场景仍建议在正式开服前复核）。启用时会自动接替并停用 `ServerAutoLoad` 与 `AutoHideHost`（分别改名至 `.ServerAutoLoad.disabled` / `.AutoHideHost.disabled`，不删除，避免旧版 AutoHideHost 抢关节日对话框、守护窗口拉回沙漠或误点准备框）并关闭 `Always On Server` 的旧节日处理，切换前自动备份全部存档。游戏旁边的 **Supervisor** 监督进程负责心跳监控、卡死受限重启、按游戏日与季末自动备份、Discord / Telegram / Webhook 告警，Web 面板提供专属“房主状态”页。`.env` 中 `SAVE_NAME` 有值时优先级最高；若需同时保留 `AutoHideHost` 可设 `DISABLE_AUTOHIDEHOST=false`，若需完整切回旧版模组组合只需设置 `HOSTGUARD_ENABLED=false` 后执行 `docker compose up -d`。完整文档见 [`docs/hostguard/`](docs/hostguard/README.md)。
+
+> 💡 **新款云 CPU 软渲染提示**：如果在较新款 x86-64 云服务器上看到 `LLVM ERROR: 64-bit code requested on a subtarget that doesn't support it`，在 `.env` 中加入 `GALLIUM_DRIVER=softpipe` 后执行 `docker compose up -d` 即可解决。
 
 **v1.0.66 新功能：**
 - 🔄 **崩溃自动重启**：游戏进程意外退出后自动恢复
@@ -421,11 +456,16 @@ docker compose down
 <details>
 <summary><b>更新到最新版本</b></summary>
 
+镜像是用本目录的代码构建的（`build: ./docker`），只运行 `docker compose up -d` **不会**用上新代码，一定要重新构建：
+
 ```bash
-docker compose down
-docker pull truemanlive/puppy-stardew-server:latest
-docker compose up -d
+git pull
+docker compose up -d --build
 ```
+
+也可以运行 `./update.sh`：它会 `git pull --ff-only`、把 `data/saves/` 备份到 `backups/`、运行 `docker compose build`（这段时间服务器照常运行）和 `docker compose up -d`，然后最多等 `UPDATE_SMOKE_TIMEOUT` 秒（默认 600）看游戏是否运行、联机是否打开。没有的话（或者 `docker compose up -d` 本身失败了）就换回最后一个通过检查的镜像重新启动，并以错误退出（git 代码不会退回，会打印退回代码的命令）。通过检查的镜像记在 `data/.update-state`，只有它们会变成回退用的 `:previous`。构建之后脚本被打断（Ctrl-C、SSH 断开）时，最后一个通过检查的镜像留作 `:previous`，脚本会说明服务器是不是已经在用没检查过的新镜像；这时再运行一次 `./update.sh --no-pull` 检查它（被打断时不会自动换回）。`./update.sh --no-pull` 只按当前代码重新构建；`--no-smoke` 不检查，`--no-rollback` 只报告不换回。
+
+用了 frp 中继（`docker-compose.relay.yml`）的：frpc 现在不带任何特权运行，令牌文件要是 644、放在权限 700 的目录里。旧版 `set-token.sh` 写的令牌是 600，升级后读不了：重新运行一次 `./docker/relay/set-token.sh`，或者 `chmod 644 data/relay/frp_token`（见 `docs/hostguard/networking.md` 第 4.6 节）。
 </details>
 
 <details>
@@ -435,7 +475,8 @@ docker compose up -d
 # 手动备份
 tar -czf backup-$(date +%Y%m%d).tar.gz data/saves/
 
-# 或使用备份脚本（运行 quick-start.sh 后可用）
+# 或使用备份脚本（运行 quick-start.sh 后可用）。服务器在运行、Supervisor 开着时，
+# 由 Supervisor 备份（data/backups/hostguard/manual/）；否则或加 --legacy 时打包 data/saves 到 ./backups/
 ./backup.sh
 ```
 </details>
@@ -583,11 +624,10 @@ docker attach puppy-stardew
 
 如果更新后仍然出现：
 
-1. **拉取最新镜像**：
+1. **更新代码并重新构建镜像**：
    ```bash
-   docker compose down
-   docker pull truemanlive/puppy-stardew-server:latest
-   docker compose up -d
+   git pull
+   docker compose up -d --build
    ```
 
 2. **检查模组版本**：
@@ -608,7 +648,7 @@ docker attach puppy-stardew
 <details>
 <summary><b>崩溃自动重启</b></summary>
 
-游戏崩溃时自动重启，限制 5 分钟内最多重启 5 次，防止无限循环。
+游戏崩溃时自动重启，限制 5 分钟内最多重启 5 次，防止无限循环。默认关闭。开着 HostGuard 的 Supervisor（默认开）时建议打开：这样 Supervisor 重启游戏时只重启游戏，否则整个容器（包括网页面板）都会重启。`docker stop` 时游戏有 `GAME_STOP_GRACE` 秒（默认 20，最少 2）自己退出；Docker 最多等 `STOP_GRACE_PERIOD`（默认 `40s`）就强制结束容器，它要比 `GAME_STOP_GRACE` 至少多 15 秒（Supervisor 等后台程序也要时间收尾）。
 
 在 `.env` 中添加：
 ```env
@@ -809,7 +849,8 @@ docker compose up -d
 - 游戏文件通过您的 Steam 账户下载
 - 这不是盗版工具
 - 模组遵循其原始许可证：
-  - Always On Server：[GPL-3.0](https://github.com/funny-snek/Always-On-Server-for-Multiplayer)
+  - Always On Server：[Unlicense](https://github.com/funny-snek/Always-On-Server-for-Multiplayer)（公有领域；这里用的 1.6 版本来自 [perkmi 分支](https://github.com/perkmi/Always-On-Server-for-Multiplayer)）
+  - HostGuard：MIT（本项目自定义模组，改编自 [JunimoServer](https://github.com/stardew-valley-dedicated-server/server)，MIT；见 `THIRD_PARTY_NOTICES.md`）
   - ServerAutoLoad：MIT（本项目自定义模组）
   - AutoHideHost：MIT（本项目自定义模组）
   - Skill Level Guard：MIT（本项目自定义模组）

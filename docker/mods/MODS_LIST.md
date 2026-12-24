@@ -57,6 +57,26 @@ This document lists all the mods included in the Puppy Stardew Server Docker ima
   - **Clears level-up queue** - Prevents unwanted LevelUpMenu popups
   - **Preserves normal progression** - Doesn't interfere with natural skill upgrades
 
+### 5. HostGuard
+- **Author**: Puppy Stardew Server Contributors (adapted from JunimoServer, MIT; see `THIRD_PARTY_NOTICES.md`)
+- **Version**: 1.0.0
+- **Description**: Keeps the unattended host from getting stuck: loads the save straight into co-op hosting after a restart, runs festivals, skips non-skippable cutscenes and completes weddings; detects a stuck host and recovers step by step (rules table, close menus / keys, warp to bed, alert the admin, ask the Supervisor for a restart); safe mode after a restart; chat commands (`!help`, `!status`, `!whoami`, `!unstick`, `!event`, `!restart`, `!sleep`, `!admin ...`; `!admin` is refused while IP connections are on unless `Chat.AdminRequiresSteam` is `false`); writes a state file every second for the Supervisor and the web panel.
+- **Unique ID**: puppystardew.HostGuard
+- **Minimum SMAPI**: 4.0.0 (the image ships SMAPI 4.5.2 for Stardew Valley 1.6.15, see `docker/versions.env`)
+- **Source**: `src/HostGuard/` and `src/HostGuard.Core/` (build with `bash src/HostGuard/build.sh`; `--data-only` copies only `rules.json` and `messages.json`)
+- **Files**:
+  - HostGuard.dll, HostGuard.Core.dll (built locally, not shipped until compiled)
+  - config.json, manifest.json
+  - rules.json, messages.json (copied here by `build.sh`)
+- **Notes**:
+  - Not yet compiled against the real game or tested in it; see `docs/hostguard/testing.md`.
+  - Active only when `HostGuard.dll` is present and `HOSTGUARD_ENABLED` is not `false`. While active, Server Auto Load is parked (when auto-load is on) and Always On Server's `festivalsOn` is turned off (when festivals are on). Before any such switch all saves are backed up to `data/backups/modstack/`; parked mods are renamed to `Mods/.<name>.disabled`, never deleted. `DISABLE_AUTOHIDEHOST=true` also parks AutoHideHost.
+  - A version mismatch with `docker/versions.env` keeps HostGuard off for that start by default (`VERSION_LOCK_ACTION=disable-hostguard`).
+  - Switches live in `data/game/Mods/HostGuard/config.json`; the env vars `HOSTGUARD_AUTOLOAD`, `HOSTGUARD_FESTIVALS`, `HOSTGUARD_SKIP_EVENTS`, `HOSTGUARD_WEDDINGS`, `HOSTGUARD_LANG` override them when set (empty = use config.json).
+  - Save choice: `SAVE_NAME` in `.env` (wins when set) → HostGuard `SaveName` → the save picked in the web panel → the newest save. Server Auto Load's own settings are not used while HostGuard auto-load is active.
+  - `rules.json` / `messages.json` you edited on the server are never overwritten by an image update (a newer default goes to `*.new`).
+  - Works together with the HostGuard Supervisor (`docker/supervisor/`) and the web panel "Host Status" page. Docs: `docs/hostguard/` (Chinese).
+
 ## Installation
 
 These mods are pre-installed in the Docker image and will be automatically loaded when the server starts. Each mod's configuration can be customized by mounting a volume to the `/home/steam/stardewvalley/Mods/` directory in the container.
@@ -84,7 +104,7 @@ These mods are pre-installed in the Docker image and will be automatically loade
 
 ### After Container Restart
 
-- **Automatic!** Server Auto Load will automatically load the most recent save
+- **Automatic!** Server Auto Load will automatically load the most recent save (while HostGuard is active, HostGuard loads the save instead, in the order given under HostGuard above)
 - No manual VNC loading required
 - The game continues running 24/7 via Always On Server
 
@@ -94,3 +114,5 @@ If you want to load a specific save instead of the most recent one:
 1. Edit `/home/steam/stardewvalley/Mods/ServerAutoLoad/config.json`
 2. Set `"SaveFileName": "your_save_name_here"`
 3. Restart the container
+
+While HostGuard is active (its auto-load on), Server Auto Load is parked and this setting has no effect: set `SAVE_NAME` in `.env` (then `docker compose up -d`) or `SaveName` in `data/game/Mods/HostGuard/config.json` instead.

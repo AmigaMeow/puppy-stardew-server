@@ -1,0 +1,19 @@
+schemaVersion: 1
+id: host_crash_restart
+title: 游戏进程被杀，自动拉起并回到联机
+category: restart
+tier: T1
+markers: [destructive]
+fixture: current
+preconditions: [restart_budget]
+actions:
+- {action: kill_game, signal: KILL}
+- {action: wait_restart, timeout_seconds: 900}
+- {action: check_udp_listen, port: 24642}
+expect:
+  pid_changed: true
+  final_state: [ACTIVE, IDLE_PAUSED]
+  forbidden_events: [safe_mode_enter]
+timeout_seconds: 1200
+confidence: medium
+notes: 用 docker exec pkill 杀 StardewModdingAPI。之后由 crash-monitor.sh（ENABLE_CRASH_RESTART=true）或 Docker 的 restart 策略拉起；Docker 重启整个容器时 docker exec 会暂时失败，测试台会继续等。当天没存的进度会丢，只用测试存档跑。

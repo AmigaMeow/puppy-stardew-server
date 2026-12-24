@@ -1,0 +1,5 @@
+# Keep test suites and local dev artifacts out of Docker build contexts
+web-panel/test
+web-panel/node_modules
+supervisor/test
+**/.DS_Store

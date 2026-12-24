@@ -154,8 +154,8 @@ check_docker() {
 download_files() {
     print_step "Step 2: Downloading configuration files..."
 
-    # Check if we're already in the repo
-    if [ -f "docker-compose.yml" ] && [ -f ".env.example" ]; then
+    # Check if we're already in the repo (needs docker/ build context too)
+    if [ -f "docker-compose.yml" ] && [ -f ".env.example" ] && [ -d "docker" ]; then
         print_success "Configuration files found!"
         return
     fi
@@ -163,13 +163,23 @@ download_files() {
     # Try to clone the repository
     if command -v git &> /dev/null; then
         print_info "Cloning repository..."
-        git clone https://github.com/AmigaMeow/puppy-stardew-server.git
-        cd puppy-stardew-server
-        print_success "Repository cloned!"
+        if [ -d "puppy-stardew-server/docker" ]; then
+            print_info "Repository directory already exists, using it"
+        elif ! git clone https://github.com/AmigaMeow/puppy-stardew-server.git; then
+            print_error "Failed to clone repository! Please check your network connection."
+            exit 1
+        fi
+        cd puppy-stardew-server || exit 1
+        print_success "Repository ready!"
     else
-        # Download files individually
-        print_info "Git not found, downloading files individually..."
+        # Download full repository archive so docker/ build context is available
+        print_info "Git not found, downloading repository archive..."
 
+        if ! command -v tar &> /dev/null; then
+            print_error "tar is required when git is not installed!"
+            echo "Please install git or tar to continue."
+            exit 1
+        fi
         if ! command -v wget &> /dev/null && ! command -v curl &> /dev/null; then
             print_error "Neither wget nor curl found!"
             echo "Please install git, wget, or curl to continue."
@@ -177,19 +187,23 @@ download_files() {
         fi
 
         mkdir -p puppy-stardew-server
-        cd puppy-stardew-server
+        cd puppy-stardew-server || exit 1
 
-        BASE_URL="https://raw.githubusercontent.com/AmigaMeow/puppy-stardew-server/main"
+        ARCHIVE_URL="https://github.com/AmigaMeow/puppy-stardew-server/archive/refs/heads/main.tar.gz"
 
         if command -v curl &> /dev/null; then
-            curl -fsSL "$BASE_URL/docker-compose.yml" -o docker-compose.yml
-            curl -fsSL "$BASE_URL/.env.example" -o .env.example
+            if ! curl -fsSL "$ARCHIVE_URL" | tar -xz --strip-components=1; then
+                print_error "Failed to download repository archive!"
+                exit 1
+            fi
         else
-            wget -q "$BASE_URL/docker-compose.yml" -O docker-compose.yml
-            wget -q "$BASE_URL/.env.example" -O .env.example
+            if ! wget -qO- "$ARCHIVE_URL" | tar -xz --strip-components=1; then
+                print_error "Failed to download repository archive!"
+                exit 1
+            fi
         fi
 
-        print_success "Files downloaded!"
+        print_success "Repository archive downloaded and extracted!"
     fi
 }
 
@@ -326,12 +340,17 @@ start_server() {
     print_step "Step 5: Starting the server..."
 
     echo ""
-    print_info "Pulling Docker image (this may take a few minutes)..."
-    $COMPOSE_CMD pull
-
-    echo ""
-    print_info "Starting server..."
-    $COMPOSE_CMD up -d
+    # This repository builds its images from this folder (docker-compose.yml: build: ./docker,
+    # image: puppy-stardew-server:local); there is nothing to pull, so build and start.
+    # 本项目的镜像是用本目录的代码构建的（不从 Docker Hub 拉取），所以这里构建并启动。
+    print_info "Building the image and starting the server (the first build takes several minutes)..."
+    print_info "构建镜像并启动服务器（第一次构建要几分钟）..."
+    if ! $COMPOSE_CMD up -d --build; then
+        print_error "Build or start failed / 构建或启动失败"
+        echo ""
+        echo "Check the output above, or: $COMPOSE_CMD logs"
+        exit 1
+    fi
 
     print_success "Server started!"
 

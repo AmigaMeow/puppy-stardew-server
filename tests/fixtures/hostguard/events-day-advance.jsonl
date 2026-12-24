@@ -1,0 +1,6 @@
+{"ts":"2026-12-16T06:00:01.000Z","tick":510,"level":"info","type":"command_received","state":"IDLE_PAUSED","from":null,"to":null,"rule":null,"action":"test_sleep_host","fingerprintId":null,"detail":{"id":"e2e-1","source":"panel"}}
+{"ts":"2026-12-16T06:00:02.000Z","tick":511,"level":"info","type":"state_change","state":"WAIT_SLEEP","from":"IDLE_PAUSED","to":"WAIT_SLEEP","rule":null,"action":null,"fingerprintId":null,"detail":{}}
+{"ts":"2026-12-16T06:00:05.000Z","tick":514,"level":"info","type":"state_change","state":"DAY_TRANSITION","from":"WAIT_SLEEP","to":"DAY_TRANSITION","rule":null,"action":null,"fingerprintId":null,"detail":{}}
+{"ts":"2026-12-16T06:00:12.000Z","tick":521,"level":"info","type":"saved","state":"DAY_TRANSITION","from":null,"to":null,"rule":null,"action":null,"fingerprintId":null,"detail":{"saveName":"Farm_123456789","season":"spring","day":13,"year":1,"isSeasonEnd":false}}
+{"ts":"2026-12-16T06:00:13.000Z","tick":522,"level":"info","type":"day_started","state":"ACTIVE","from":null,"to":null,"rule":null,"action":null,"fingerprintId":null,"detail":{"season":"spring","day":13,"year":1}}
+{"ts":"2026-12-16T06:00:13.500Z","tick":523,"level":"info","type":"state_change","state":"ACTIVE","from":"DAY_TRANSITION","to":"ACTIVE","rule":null,"action":null,"fingerprintId":null,"detail":{}}

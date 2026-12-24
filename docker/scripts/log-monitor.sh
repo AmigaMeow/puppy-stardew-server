@@ -46,7 +46,7 @@ process_log_line() {
         echo "[$timestamp] $line" >> "$ERROR_LOG"
     fi
 
-    if echo "$line" | grep -qE "\[[0-9]{2}:[0-9]{2}:[0-9]{2}\s+(TRACE|DEBUG|INFO|WARN|ERROR)\s+(Server Auto Load|Skill Level Guard|AutoHideHost|Always On Server|Save Backup)\]"; then
+    if echo "$line" | grep -qE "\[[0-9]{2}:[0-9]{2}:[0-9]{2}\s+(TRACE|DEBUG|INFO|WARN|ERROR)\s+(Server Auto Load|Skill Level Guard|AutoHideHost|Always On Server|Save Backup|HostGuard)\]"; then
         echo "[$timestamp] $line" >> "$MOD_LOG"
     fi
 

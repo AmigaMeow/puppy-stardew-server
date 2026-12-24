@@ -1,0 +1,25 @@
+schemaVersion: 1
+id: restart_l5
+title: L5 请求重启，Supervisor 重启游戏后自动回到联机
+category: restart
+tier: T1
+markers: [destructive]
+fixture: current
+preconditions: [restart_budget]
+actions:
+- action: hostguard_command
+  type: force_level
+  args: {level: L5}
+- {action: wait_event, type: restart_requested, timeout_seconds: 60, since: scenario}
+- {action: wait_restart, timeout_seconds: 900}
+- {action: check_udp_listen, port: 24642}
+- action: supervisor_status
+  expect: {halted: false}
+expect:
+  pid_changed: true
+  required_events: [restart_requested]
+  final_state: [ACTIVE, IDLE_PAUSED]
+  forbidden_events: [safe_mode_enter]
+timeout_seconds: 1200
+confidence: medium
+notes: 重启前 Supervisor 会先发 save_now 再 SIGTERM。重启后的 save_loaded/autoload 事件写在新进程里；events.jsonl 是持久文件，测试台会一并读到。没在合同里写 Supervisor 重启后状态名，所以只核对没进入 HALTED。

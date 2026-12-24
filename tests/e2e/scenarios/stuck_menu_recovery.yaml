@@ -1,0 +1,20 @@
+schemaVersion: 1
+id: stuck_menu_recovery
+title: 房主卡在一个菜单里，HostGuard 检测到并恢复
+category: recovery
+tier: T1
+markers: []
+fixture: current
+preconditions: [host_menu_open]
+actions:
+- {action: wait_state, states: [ACTIVE, IDLE_PAUSED], timeout_seconds: 180}
+expect:
+  seen_snapshot:
+  - {state: IN_MENU}
+  required_events: [state_change]
+  max_stuck_seconds: 90
+  final_state: [ACTIVE, IDLE_PAUSED]
+  forbidden_events: [safe_mode_enter, restart_requested]
+timeout_seconds: 240
+confidence: medium
+notes: 先用 VNC 打开一个不会自己关的菜单（比如物品栏）再开始。HostGuard 可能用规则直接关掉，也可能走恢复阶梯；这里只要求最后回到正常、不进安全模式、不重启。

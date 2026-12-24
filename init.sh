@@ -28,6 +28,9 @@ echo ""
 echo "Creating data directories..."
 echo "创建数据目录..."
 mkdir -p data/{saves,game,steam,logs,backups,custom-mods,panel}
+# HostGuard / Supervisor data, mod-stack save backups, game snapshots
+# HostGuard 和 Supervisor 的数据、换模组组合前的存档备份、游戏快照
+mkdir -p data/logs/{hostguard,supervisor} data/backups/{hostguard,modstack,game-snapshots}
 echo "✓ Directories created: data/saves, data/game, data/steam, data/logs, data/backups, data/custom-mods, data/panel"
 echo "✓ 目录已创建: data/saves, data/game, data/steam, data/logs, data/backups, data/custom-mods, data/panel"
 
@@ -68,8 +71,8 @@ echo "=========================================="
 echo ""
 echo "Next steps:"
 echo "下一步："
-echo "  1. Configure .env file with your Steam credentials"
-echo "  1. 在 .env 文件中配置您的 Steam 凭证"
+echo "  1. Configure .env file with your Steam credentials (only needed to download the game)"
+echo "  1. 在 .env 文件中配置您的 Steam 凭证（只有下载游戏时需要；下载完可以删掉密码）"
 echo "  2. Run: docker compose up -d"
 echo "  2. 运行: docker compose up -d"
 echo ""

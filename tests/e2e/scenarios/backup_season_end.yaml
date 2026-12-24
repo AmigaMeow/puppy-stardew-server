@@ -1,0 +1,18 @@
+schemaVersion: 1
+id: backup_season_end
+title: 季末存档后，备份同时复制到 season-end
+category: backup
+tier: T1
+markers: []
+fixture: date_spring_28
+actions:
+- {action: advance_day}
+- {action: wait_event, type: saved, timeout_seconds: 60, since: scenario}
+- {action: check_backup, kind: season-end, timeout_seconds: 120}
+expect:
+  day_advanced: true
+  required_events: [saved]
+  final_state: [ACTIVE, IDLE_PAUSED]
+timeout_seconds: 600
+confidence: medium
+notes: 过夜存档时日期已经翻到第二天（睡过春 28 日，saved 事件和存档里都是夏 1 日）。有 HostGuard 时看 saved 事件的 isSeasonEnd（HostGuard 在 DayEnding 时记下“刚结束的那一天是 28 日”）；没有 HostGuard 时 Supervisor 按存档日期是 1 日（第 1 年春 1 日除外）判断季末。

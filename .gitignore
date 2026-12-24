@@ -31,7 +31,9 @@ backup-*/
 CLAUDE.md.backup
 
 # Private documentation and development materials
-docs/
+# (docs/hostguard/ holds the public HostGuard notes and is kept)
+/docs/*
+!/docs/hostguard/
 DEVELOPMENT-ROADMAP.md
 CLAUDE.md
 PROMOTIONAL-MATERIALS-COMPLETE.md
@@ -72,6 +74,14 @@ screenshots/*
 bin/
 obj/
 *.csproj
+!src/HostGuard/HostGuard.csproj
+!src/HostGuard.Core/HostGuard.Core.csproj
+!tests/HostGuard.Core.Tests/HostGuard.Core.Tests.csproj
+!tests/HostGuard.Stubs/**/*.csproj
 *.dll
 !docker/mods/**/*.dll
 docker/mods/SkillLevelGuard-Source/
+
+# Test outputs and Python caches
+tests/e2e/reports/
+__pycache__/

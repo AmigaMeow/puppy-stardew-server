@@ -189,6 +189,12 @@
         <path d="m1 1 22 22" />
       </g>
     </symbol>
+    <symbol id="icon-shield" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3.5 5 6.5v5c0 4.2 2.9 7.6 7 9 4.1-1.4 7-4.8 7-9v-5Z" />
+        <path d="m9 12 2 2 4-4" />
+      </g>
+    </symbol>
     <symbol id="icon-alert-triangle" viewBox="0 0 24 24">
       <g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <path d="m10.29 3.86-8.8 14.5A2 2 0 0 0 3.18 21h17.64a2 2 0 0 0 1.69-2.64l-8.8-14.5a2 2 0 0 0-3.42 0Z" />
@@ -208,6 +214,10 @@
         <li class="nav-item active" data-page="dashboard">
           <span class="nav-icon"><svg class="icon"><use href="#icon-dashboard"></use></svg></span>
           <span class="nav-label" data-i18n="nav.dashboard">Dashboard</span>
+        </li>
+        <li class="nav-item" data-page="hostguard">
+          <span class="nav-icon"><svg class="icon"><use href="#icon-shield"></use></svg></span>
+          <span class="nav-label" data-i18n="nav.hostguard">房主状态</span>
         </li>
         <li class="nav-item" data-page="logs">
           <span class="nav-icon"><svg class="icon"><use href="#icon-logs"></use></svg></span>
@@ -249,6 +259,7 @@
 
     <nav id="mobile-nav">
       <button class="mob-nav-item active" type="button" data-page="dashboard"><svg class="icon"><use href="#icon-dashboard"></use></svg></button>
+      <button class="mob-nav-item" type="button" data-page="hostguard"><svg class="icon"><use href="#icon-shield"></use></svg></button>
       <button class="mob-nav-item" type="button" data-page="logs"><svg class="icon"><use href="#icon-logs"></use></svg></button>
       <button class="mob-nav-item" type="button" data-page="terminal"><svg class="icon"><use href="#icon-terminal"></use></svg></button>
       <button class="mob-nav-item" type="button" data-page="players"><svg class="icon"><use href="#icon-players"></use></svg></button>
@@ -403,6 +414,171 @@
           </div>
         </section>
 
+        <section id="page-hostguard" class="page">
+          <div id="hg-banners"></div>
+
+          <div class="cards-grid">
+            <div class="card stat-card">
+              <div class="stat-icon"><svg class="icon"><use href="#icon-shield"></use></svg></div>
+              <div class="stat-info">
+                <div class="stat-value" id="hg-state">--</div>
+                <div class="stat-label" data-i18n="hg.state">HostGuard 状态</div>
+              </div>
+            </div>
+            <div class="card stat-card">
+              <div class="stat-icon"><svg class="icon"><use href="#icon-clock"></use></svg></div>
+              <div class="stat-info">
+                <div class="stat-value" id="hg-since">--</div>
+                <div class="stat-label" data-i18n="hg.since">已持续</div>
+              </div>
+            </div>
+            <div class="card stat-card">
+              <div class="stat-icon"><svg class="icon"><use href="#icon-players"></use></svg></div>
+              <div class="stat-info">
+                <div class="stat-value" id="hg-online">--</div>
+                <div class="stat-label" data-i18n="hg.online">在线玩家</div>
+              </div>
+            </div>
+            <div class="card stat-card">
+              <div class="stat-icon"><svg class="icon"><use href="#icon-calendar"></use></svg></div>
+              <div class="stat-info">
+                <div class="stat-value" id="hg-date">--</div>
+                <div class="stat-label" data-i18n="hg.gameDate">游戏日期</div>
+              </div>
+            </div>
+            <div class="card stat-card">
+              <div class="stat-icon"><svg class="icon"><use href="#icon-refresh"></use></svg></div>
+              <div class="stat-info">
+                <div class="stat-value" id="hg-recovery">--</div>
+                <div class="stat-label" data-i18n="hg.recovery">恢复级别</div>
+              </div>
+            </div>
+            <div class="card stat-card">
+              <div class="stat-icon"><svg class="icon"><use href="#icon-alert-triangle"></use></svg></div>
+              <div class="stat-info">
+                <div class="stat-value" id="hg-heartbeat">--</div>
+                <div class="stat-label" data-i18n="hg.heartbeat">心跳</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="section-header">
+              <h3 data-i18n="hg.details">HostGuard 详情</h3>
+              <span class="hg-updated" id="hg-updated"></span>
+            </div>
+            <div class="details-grid" id="hg-details"></div>
+          </div>
+
+          <div class="card">
+            <h3 data-i18n="hg.supervisor">监督进程（Supervisor）</h3>
+            <div class="details-grid" id="hg-supervisor"></div>
+          </div>
+
+          <div class="card">
+            <h3 data-i18n="hg.actions">操作</h3>
+            <p class="hg-note" id="hg-actions-note"></p>
+            <div class="action-buttons hg-actions">
+              <button class="btn btn-success hg-admin" type="button" data-hg-action="backup" data-i18n="hg.btnBackup">立即备份</button>
+              <button class="btn btn-warning hg-admin" type="button" data-hg-action="restart" data-i18n="hg.btnRestart">重启游戏</button>
+              <button class="btn btn-primary hg-admin" type="button" data-hg-action="reloadRules" data-i18n="hg.btnReloadRules">重新加载规则</button>
+              <button class="btn btn-primary hg-admin" type="button" data-hg-action="exitSafeMode" data-i18n="hg.btnExitSafe">退出安全模式</button>
+              <button class="btn btn-danger hg-admin" type="button" data-hg-action="clearHalt" data-i18n="hg.btnClearHalt">解除 HALTED</button>
+              <button class="btn hg-admin" type="button" data-hg-action="notifyTest" data-i18n="hg.btnNotifyTest">发送测试通知</button>
+              <button class="btn hg-admin" type="button" data-hg-action="snapshot" data-i18n="hg.btnSnapshot">保存当前快照</button>
+              <button class="btn hg-admin" type="button" data-hg-action="wake" data-i18n="hg.btnWake">唤醒（解冻）</button>
+            </div>
+            <div class="hg-form-grid">
+              <div class="hg-form">
+                <div class="detail-label" data-i18n="hg.restartReason">重启原因（可不填）</div>
+                <input type="text" id="hg-restart-reason" class="input" maxlength="200" data-i18n-placeholder="hg.restartReasonPh" placeholder="例如：卡在节日里出不来" />
+              </div>
+              <div class="hg-form">
+                <div class="detail-label" data-i18n="hg.policyTitle">临时策略（到时间自动恢复）</div>
+                <div class="form-row">
+                  <select id="hg-festival-policy" class="input" aria-label="festivalPolicy">
+                    <option value="attend" data-i18n="hg.festivalAttend">节日：参加</option>
+                    <option value="skip" data-i18n="hg.festivalSkip">节日：跳过</option>
+                  </select>
+                  <select id="hg-event-policy" class="input" aria-label="eventPolicy">
+                    <option value="play" data-i18n="hg.eventPlay">事件：不跳过</option>
+                    <option value="skip_private_only" data-i18n="hg.eventSkipPrivate">事件：只跳过私有事件</option>
+                  </select>
+                  <input type="number" id="hg-policy-ttl" class="input hg-input-short" min="1" max="1440" step="1" value="60" aria-label="ttlMinutes" />
+                  <span class="hg-unit" data-i18n="hg.minutes">分钟</span>
+                  <button class="btn btn-primary hg-admin" type="button" data-hg-action="policy" data-i18n="hg.btnApply">应用</button>
+                </div>
+              </div>
+              <div class="hg-form">
+                <div class="detail-label" data-i18n="hg.forceTitle">强制执行恢复级别（会打断玩家）</div>
+                <div class="form-row">
+                  <select id="hg-force-level" class="input" aria-label="level">
+                    <option value="L1">L1</option><option value="L2">L2</option><option value="L3">L3</option>
+                    <option value="L4">L4</option><option value="L5">L5</option>
+                  </select>
+                  <button class="btn btn-danger hg-admin" type="button" data-hg-action="forceLevel" data-i18n="hg.btnForce">执行</button>
+                </div>
+              </div>
+              <div class="hg-form">
+                <div class="detail-label" data-i18n="hg.sayTitle">以房主身份在聊天里说一句</div>
+                <div class="form-row">
+                  <input type="text" id="hg-say-text" class="input" maxlength="200" data-i18n-placeholder="hg.sayPh" placeholder="最多 200 个字" />
+                  <button class="btn btn-primary hg-admin" type="button" data-hg-action="say" data-i18n="hg.btnSay">发送</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="section-header">
+              <h3 data-i18n="hg.events">最近事件</h3>
+              <span class="hg-updated" id="hg-events-source"></span>
+            </div>
+            <div class="hg-table-wrap" id="hg-events"></div>
+          </div>
+
+          <div class="card">
+            <div class="section-header">
+              <h3 data-i18n="hg.fingerprints">卡住指纹</h3>
+              <button class="btn btn-sm" type="button" data-hg-action="loadFingerprints" data-i18n="hg.refresh">刷新</button>
+            </div>
+            <div class="hg-table-wrap" id="hg-fingerprints"></div>
+          </div>
+
+          <div class="card">
+            <div class="section-header">
+              <h3 data-i18n="hg.snapshots">状态快照</h3>
+              <button class="btn btn-sm" type="button" data-hg-action="loadSnapshots" data-i18n="hg.refresh">刷新</button>
+            </div>
+            <div class="saves-list" id="hg-snapshots"></div>
+          </div>
+
+          <div class="card">
+            <div class="section-header">
+              <h3 data-i18n="hg.backups">HostGuard 备份</h3>
+              <button class="btn btn-sm" type="button" data-hg-action="loadBackups" data-i18n="hg.refresh">刷新</button>
+            </div>
+            <p class="hg-note" data-i18n="hg.backupsHint">这里是监督进程按游戏日做的备份（backups/hostguard/）。恢复会停止游戏、先备份当前存档，再解压所选备份并重新启动。</p>
+            <div class="saves-list" id="hg-backups"></div>
+          </div>
+
+          <div class="card">
+            <div class="section-header">
+              <h3 data-i18n="hg.rules">规则表 rules.json</h3>
+              <button class="btn btn-sm" type="button" data-hg-action="loadRules" data-i18n="hg.refresh">刷新</button>
+            </div>
+            <p class="hg-note" id="hg-rules-meta"></p>
+            <div id="hg-rules-validation"></div>
+            <textarea id="hg-rules-text" class="input hg-rules-text" spellcheck="false" readonly aria-label="rules.json"></textarea>
+            <div class="action-buttons">
+              <button class="btn" type="button" data-hg-action="validateRules" data-i18n="hg.btnValidate">检查格式</button>
+              <button class="btn btn-success hg-admin hg-rules-edit" type="button" data-hg-action="saveRules" data-i18n="hg.btnSaveRules">保存并重新加载</button>
+              <button class="btn btn-primary hg-admin" type="button" data-hg-action="reloadRules" data-i18n="hg.btnReloadRules">重新加载规则</button>
+            </div>
+            <div id="hg-rules-history"></div>
+          </div>
+        </section>
+
         <section id="page-logs" class="page">
           <div class="card">
             <div class="logs-toolbar">
@@ -540,10 +716,22 @@
     </div>
   </div>
 
+  <!-- HostGuard viewer (snapshot / rules history); content is set with textContent only -->
+  <div id="hgModal" class="modal-overlay" style="display:none;">
+    <div class="modal-dialog hg-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="hgModalTitle">
+      <h3 id="hgModalTitle"></h3>
+      <pre id="hgModalBody" class="hg-modal-body"></pre>
+      <div class="modal-actions">
+        <button class="btn btn-sm" id="hgModalClose" type="button" data-i18n="hg.close">关闭</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast notification -->
   <div id="toast" class="toast"></div>
 
   <script src="/js/api.js"></script>
   <script src="/js/app.js"></script>
+  <script src="/js/hostguard.js"></script>
 </body>
 </html>

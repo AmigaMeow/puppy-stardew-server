@@ -60,6 +60,10 @@ app.use((req, res, next) => {
 });
 
 // Middleware
+// HostGuard routes take at most 2 MB. Their parser must run before the global 70 MB one, which
+// otherwise consumes the body first (the router's own limit would then never apply).
+const hostguardAPI = require('./api/hostguard');
+app.use('/api/hostguard', hostguardAPI.bodyParser());
 app.use(express.json({ limit: '70mb' }));
 app.use(express.urlencoded({ extended: false, limit: '70mb' }));
 
@@ -142,6 +146,20 @@ const modsAPI = require('./api/mods');
 app.get('/api/mods', auth.verifyMiddleware, modsAPI.getMods);
 app.post('/api/mods/upload', auth.verifyMiddleware, modsAPI.uploadMod);
 app.delete('/api/mods/:folder', auth.verifyMiddleware, modsAPI.deleteMod);
+
+// HostGuard / Supervisor API ("房主状态" page, docs/hostguard/architecture.md). Every route requires
+// the panel JWT (actions also need role "admin", which every login token of this panel carries),
+// except the signed short-lived backup download link, which carries its own token like
+// /api/saves/download. The Supervisor token (SUPERVISOR_API_TOKEN or run/supervisor-token) stays
+// on the server. Online rules.json editing is off unless HOSTGUARD_PANEL_RULES_EDIT=true.
+app.use('/api/hostguard', hostguardAPI.createRouter({
+  authMiddleware: auth.verifyMiddleware,
+  auth,
+  sanitizeErrorMessage,
+  logDir: LOG_DIR,
+  gameDir: GAME_DIR,
+  backupsDir: BACKUPS_DIR,
+}));
 
 // ─── Static Files ────────────────────────────────────────────────
 app.use(express.static(path.join(__dirname, 'public')));

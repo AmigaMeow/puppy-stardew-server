@@ -6,8 +6,14 @@ This document lists known limitations and issues with workarounds.
 
 ---
 
-## Festivals and Non-Skippable Events Are Not Handled (Fundamental Limitation)
-## 节日与不可跳过事件不被处理（根本性限制）
+## Festivals and Non-Skippable Events Are Not Handled (Legacy Stack Limitation)
+## 节日与不可跳过事件不被处理（旧版模组组合限制）
+
+**Update (HostGuard 1.0.0 — Precompiled & T1 Live-Verified on 1.6.15) / 更新（HostGuard 1.0.0 — 已预编译并通过 1.6.15 T1 实机验证）:**
+
+The bundled open-source **HostGuard 1.0.0** mod (`src/HostGuard/`, MIT, adapted from JunimoServer) now ships precompiled in `docker/mods/HostGuard/` and handles festivals, non-skippable cutscenes, weddings, and stuck-state recovery on the host. Live verification on Stardew Valley 1.6.15 + SMAPI 4.5.2 passed all 12 festival day scenarios unattended (8 main festivals + 4 Stardew 1.6 passive festivals, 18/18 T1 E2E scenarios passed) and fixed pause-blocked host warps/exits when Always On Server pauses an empty world. Interactive multi-player human attendance (T2: human `!event`, ready checks, weddings) is still recommended to verify on your server; the legacy notes below apply only when `HOSTGUARD_ENABLED=false`. See [`docs/hostguard/`](docs/hostguard/README.md).
+
+内置开源模组 **HostGuard 1.0.0**（`src/HostGuard/`，MIT，改编自 JunimoServer）现已随仓库预编译在 `docker/mods/HostGuard/` 中，默认启用并在房主端处理节日、不可跳过过场、婚礼和卡住分级恢复。已在真实 Stardew Valley 1.6.15 + SMAPI 4.5.2 环境中完成全部 12 个节日日无人过夜实机验证（8 个主节日 + 4 个 1.6 被动节日，T1 E2E 共 18/18 通过），并修复了 Always On Server 空服暂停阻塞房主传送/节日离场的问题。真人联机入场参与节日（T2：`!event`、准备检查、婚礼）仍建议在实际开服中复核；下方旧说明仅在设置 `HOSTGUARD_ENABLED=false` 时适用。详见 [`docs/hostguard/`](docs/hostguard/README.md)。
 
 **Issue / 问题:**
 
@@ -37,8 +43,14 @@ This is a fundamental limitation of running an unattended headless host, not a f
 
 ---
 
-## Container Restart - Manual Save Reload Required
-## 容器重启 - 需要手动重新加载存档
+## Container Restart - Manual Save Reload Required (Legacy ServerAutoLoad Only)
+## 容器重启 - 需要手动重新加载存档（仅旧版 ServerAutoLoad）
+
+**Update (Resolved by HostGuard 1.0.0 — Verified Live on 1.6.15) / 更新（HostGuard 1.0.0 已解决 — 已在 1.6.15 实机验证）:**
+
+With HostGuard 1.0.0 enabled by default (precompiled `HostGuard.dll` included), the save is loaded straight into co-op hosting at the title screen (`Game1.multiplayerMode = 2` before `SaveGame.Load`, adapted from JunimoServer) and `ServerAutoLoad` is automatically parked. Verified live on Stardew Valley 1.6.15 + SMAPI 4.5.2: unattended container restarts automatically enter co-op hosting with UDP 24642 listening in ~22 seconds without VNC. The workaround below is only needed if you explicitly disable HostGuard (`HOSTGUARD_ENABLED=false`). See [`docs/hostguard/`](docs/hostguard/README.md).
+
+默认启用 HostGuard 1.0.0（已内置预编译 `HostGuard.dll`）后，会在标题画面直接以联机房主模式加载存档（`SaveGame.Load` 前设置 `Game1.multiplayerMode = 2`，改编自 JunimoServer），并自动停用 `ServerAutoLoad`。已在真实 Stardew Valley 1.6.15 + SMAPI 4.5.2 容器重启中实测通过：全程免 VNC、约 22 秒自动完成联机加载并监听 UDP 24642。下方变通步骤仅在手动关闭 HostGuard（`HOSTGUARD_ENABLED=false`）时需要。详见 [`docs/hostguard/`](docs/hostguard/README.md)。
 
 **Issue / 问题:**
 
@@ -176,5 +188,5 @@ Please include:
 
 ---
 
-**Last Updated:** 2025-10-29
-**Version:** v1.0.23
+**Last Updated:** 2026-12-25
+**Version:** HostGuard 1.0.0 (Stardew Valley 1.6.15 + SMAPI 4.5.2)

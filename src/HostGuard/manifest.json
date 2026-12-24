@@ -1,0 +1,10 @@
+{
+  "Name": "HostGuard",
+  "Author": "Puppy Stardew Server Contributors",
+  "Version": "1.0.0",
+  "Description": "Headless host helper: loads the save straight into co-op hosting after a restart, runs festivals, skips host-blocking events, completes weddings, and watches the host for stuck states (autopilot, recovery, chat commands, Supervisor IPC). Parts adapted from JunimoServer (MIT).",
+  "UniqueID": "puppystardew.HostGuard",
+  "EntryDll": "HostGuard.dll",
+  "MinimumApiVersion": "4.0.0",
+  "UpdateKeys": []
+}

@@ -1,0 +1,91 @@
+{
+  "AutoLoad": true,
+  "SaveName": "",
+  "AutoLoadDelaySeconds": 3,
+  "ReloadOnReturnToTitle": false,
+  "SkipEvents": true,
+  "DismissDialogues": true,
+  "HandleWeddings": true,
+  "Festivals": true,
+  "Language": "zh",
+  "EggHuntCountdownSeconds": 300,
+  "FlowerDanceCountdownSeconds": 300,
+  "LuauSoupCountdownSeconds": 300,
+  "JellyDanceCountdownSeconds": 300,
+  "GrangeDisplayCountdownSeconds": 300,
+  "IceFishingCountdownSeconds": 300,
+  "FestivalExitWarningSeconds": 120,
+  "EggFestivalTimeOutSeconds": 2000,
+  "FlowerDanceTimeOutSeconds": 2000,
+  "LuauTimeOutSeconds": 2000,
+  "DanceOfJelliesTimeOutSeconds": 2000,
+  "FairTimeOutSeconds": 2000,
+  "SpiritsEveTimeOutSeconds": 2000,
+  "FestivalOfIceTimeOutSeconds": 2000,
+  "WinterStarTimeOutSeconds": 2000,
+  "Monitor": {
+    "Enabled": true
+  },
+  "Policy": {
+    "FestivalPolicy": "attend",
+    "EventPolicy": "play",
+    "DefaultChoice": "first",
+    "NeverChoose": ["buy", "purchase", "discard", "trash", "购买", "丢弃", "卖"]
+  },
+  "Autopilot": {
+    "Enabled": true,
+    "InputIntervalMs": 500,
+    "MaxRetriesPerSignature": 5,
+    "DialogueAdvanceDelayMs": 1500,
+    "PrivateEventDetection": false
+  },
+  "Thresholds": {
+    "MenuSeconds": 10,
+    "EventSeconds": 30,
+    "FestivalSeconds": 60,
+    "MinigameSeconds": 20,
+    "TransitionSeconds": 45,
+    "LoadingSeconds": 120,
+    "AllReadySleepSeconds": 15,
+    "FestivalMaxSeconds": 3000,
+    "TransitionWithPlayersSeconds": 600
+  },
+  "Recovery": {
+    "Enabled": true,
+    "LevelTimeoutsSeconds": [3, 10, 15, 15],
+    "RepeatFingerprintThreshold": 3,
+    "AllowRestart": true,
+    "HoldMaxMinutes": 30,
+    "WatchdogL4HoldMinutes": 5,
+    "RestartWaitMaxMinutes": 15
+  },
+  "SafeMode": {
+    "Enabled": true,
+    "FestivalAttend": false
+  },
+  "Chat": {
+    "Enabled": true,
+    "Prefix": "!",
+    "CommandRateLimitPerMinute": 3,
+    "Admins": [],
+    "AdminRequiresSteam": true,
+    "UnstickCooldownSeconds": 300,
+    "RestartVote": true,
+    "RestartCooldownMinutes": 30,
+    "SleepVote": false,
+    "EventCommand": true
+  },
+  "Ipc": {
+    "Enabled": true
+  },
+  "Log": {
+    "MaxFileMB": 10,
+    "MaxFiles": 10
+  },
+  "Festival": {
+    "WarpLeadMinutes": 0,
+    "ParkTile": null,
+    "ParkTileByFestival": {}
+  },
+  "TestMode": false
+}

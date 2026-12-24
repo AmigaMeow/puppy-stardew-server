@@ -378,6 +378,9 @@ function reloadCurrentPage() {
     case 'mods':
       loadMods();
       break;
+    case 'hostguard':
+      if (typeof hgRerender === 'function') hgRerender();
+      break;
     default:
       break;
   }
@@ -412,6 +415,7 @@ function navigateTo(page) {
   const titleMap = {
     dashboard: t('nav.dashboard'), logs: t('nav.logs'), terminal: t('nav.terminal'),
     players: t('nav.players'), saves: t('nav.saves'), config: t('nav.config'), mods: t('nav.mods'),
+    hostguard: t('nav.hostguard'),
   };
   document.getElementById('pageTitle').textContent = titleMap[page] || page;
 
@@ -426,6 +430,7 @@ function navigateTo(page) {
     case 'saves': loadSaves(); break;
     case 'config': loadConfig(); break;
     case 'mods': loadMods(); break;
+    case 'hostguard': if (typeof hgEnterPage === 'function') hgEnterPage(); break;
   }
 }
 

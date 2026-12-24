@@ -1,0 +1,101 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dotnet-hostguard:
+    name: HostGuard (.NET Core tests & stub build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Run HostGuard.Core unit tests
+        working-directory: tests/HostGuard.Core.Tests
+        run: dotnet run -c Release
+
+      - name: Verify HostGuard stub build
+        run: bash tests/HostGuard.Stubs/stub-build.sh
+
+  scripts-and-e2e:
+    name: Deploy, relay, feature scripts & offline E2E
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install tools and test dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq shellcheck ufw
+          python3 -m pip install --quiet pytest pyyaml
+
+      - name: Run deploy tests (root)
+        run: sudo bash tests/test-deploy.sh
+
+      - name: Run relay tests (root)
+        run: sudo bash tests/test-relay.sh
+
+      - name: Run new feature tests
+        run: bash tests/test-new-features.sh
+
+      - name: Run offline E2E unit tests and scenario checks
+        run: |
+          python3 -m pytest tests/e2e -q
+          python3 tests/e2e/run.py --dry-run
+          python3 tools/enumerate_scenarios.py --check
+
+  docker-and-node:
+    name: Docker build, Web Panel & Supervisor (Node 12 + Node 22)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run Web Panel tests (Node 22)
+        working-directory: docker/web-panel
+        run: |
+          npm ci --no-audit --no-fund
+          node test/run.js
+
+      - name: Build Docker images
+        run: docker compose build
+
+      - name: Verify built image layout
+        run: |
+          docker run --rm --entrypoint bash puppy-stardew-server:local -lc '
+            test -f /home/steam/preinstalled-mods/HostGuard/HostGuard.dll
+            test -f /home/steam/preinstalled-mods/HostGuard/HostGuard.Core.dll
+            test -f /home/steam/preinstalled-mods/HostGuard/THIRD_PARTY_NOTICES.md
+            test ! -d /home/steam/web-panel/test
+            node -v
+          '
+
+      - name: Run Supervisor & Web Panel tests inside production Ubuntu 22.04 (Node 12) image
+        run: |
+          docker run --rm --user root --entrypoint bash -v "$PWD:/repo" puppy-stardew-server:local -lc '
+            set -e
+            cd /repo/docker/supervisor && node test/run.js
+            cd /repo/docker/web-panel && node test/run.js
+          '

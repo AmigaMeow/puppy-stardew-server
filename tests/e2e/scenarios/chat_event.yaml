@@ -1,0 +1,42 @@
+schemaVersion: 1
+id: chat_event
+title: 节日里玩家发 !event，跳过倒计时开始主活动
+category: chat
+tier: T2
+markers: [slow]
+fixture: day_before_spring13
+actions:
+- action: bot
+  do: join
+  args: {count: 1}
+- {action: wait_online, count: 1, timeout_seconds: 120}
+- action: bot
+  do: sleep
+  args: {bot: 0}
+- {action: advance_day}
+- action: console
+  name: world_settime
+  args: ['0900']
+- action: bot
+  do: enter_festival
+  args: {bot: 0}
+- {action: wait_event, type: festival_start, timeout_seconds: 180}
+- action: bot
+  do: chat
+  args: {bot: 0, text: '!event'}
+- {action: wait_event, type: chat_command, timeout_seconds: 30}
+- {action: sleep, seconds: 30}
+- action: bot
+  do: leave_festival
+  args: {bot: 0}
+- {action: wait_event, type: festival_end, timeout_seconds: 2400, since: scenario}
+- {action: bot, do: leave}
+- {action: wait_online, count: 0, timeout_seconds: 60}
+expect:
+  required_events: [festival_start, chat_command, festival_end]
+  max_stuck_seconds: 120
+  final_online_count: 0
+  forbidden_events: [safe_mode_enter, restart_requested]
+timeout_seconds: 3600
+confidence: medium
+notes: chat_command 事件的 detail 字段合同里没定，所以只核对类型。用的是彩蛋节（有主活动）。
