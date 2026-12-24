@@ -1,0 +1,22 @@
+# 由 tools/enumerate_scenarios.py 生成，不要手改；改 tests/e2e/e2elib/catalog.py 后重新生成。
+schemaVersion: 1
+id: season_end_fall
+title: fall 28 日过夜，进入 winter 1 日
+category: season
+tier: T1
+markers: []
+fixture: date_fall_28
+preconditions: []
+actions:
+- {action: advance_day}
+expect:
+  day_advanced: true
+  final_date: {season: winter, day: 1, year_delta: 0}
+  max_stuck_seconds: 60
+  final_state: [ACTIVE, IDLE_PAUSED]
+  required_events: [day_started, saved]
+  forbidden_events: [safe_mode_enter, restart_requested]
+  no_log_patterns: ['ERROR HostGuard\]', '\[HostGuard\].*处理出错', 联机服务状态异常]
+timeout_seconds: 600
+confidence: high
+generated_by: tools/enumerate_scenarios.py

@@ -1,0 +1,106 @@
+name: Release Docker Images
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Image tag to publish (e.g. v1.3.0-rc.1)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    name: Build & publish server and manager images
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Determine release tag and image destinations
+        id: meta
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ inputs.tag }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          OWNER_LOWER="$(printf '%s' "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')"
+          IS_PRERELEASE=false
+          case "$TAG" in *-*) IS_PRERELEASE=true ;; esac
+
+          SERVER_TAGS="ghcr.io/${OWNER_LOWER}/puppy-stardew-server:${TAG}"
+          MANAGER_TAGS="ghcr.io/${OWNER_LOWER}/puppy-stardew-manager:${TAG}"
+          if [ "$IS_PRERELEASE" = "false" ]; then
+            SERVER_TAGS="${SERVER_TAGS}"$'\n'"ghcr.io/${OWNER_LOWER}/puppy-stardew-server:latest"
+            MANAGER_TAGS="${MANAGER_TAGS}"$'\n'"ghcr.io/${OWNER_LOWER}/puppy-stardew-manager:latest"
+          fi
+
+          USE_DOCKERHUB=false
+          if [ -n "$DOCKERHUB_USERNAME" ] && [ -n "$DOCKERHUB_TOKEN" ]; then
+            USE_DOCKERHUB=true
+            DH_USER="$(printf '%s' "$DOCKERHUB_USERNAME" | tr '[:upper:]' '[:lower:]')"
+            SERVER_TAGS="${SERVER_TAGS}"$'\n'"${DH_USER}/puppy-stardew-server:${TAG}"
+            MANAGER_TAGS="${MANAGER_TAGS}"$'\n'"${DH_USER}/puppy-stardew-manager:${TAG}"
+            if [ "$IS_PRERELEASE" = "false" ]; then
+              SERVER_TAGS="${SERVER_TAGS}"$'\n'"${DH_USER}/puppy-stardew-server:latest"
+              MANAGER_TAGS="${MANAGER_TAGS}"$'\n'"${DH_USER}/puppy-stardew-manager:latest"
+            fi
+          fi
+
+          echo "use_dockerhub=$USE_DOCKERHUB" >> "$GITHUB_OUTPUT"
+          {
+            echo "server_tags<<EOF"
+            echo "$SERVER_TAGS"
+            echo "EOF"
+            echo "manager_tags<<EOF"
+            echo "$MANAGER_TAGS"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to GitHub Container Registry (GHCR)
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Login to Docker Hub (optional, when secrets are configured)
+        if: steps.meta.outputs.use_dockerhub == 'true'
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build and push puppy-stardew-server
+        uses: docker/build-push-action@v6
+        with:
+          context: ./docker
+          file: ./docker/Dockerfile
+          platforms: linux/amd64
+          push: true
+          cache-from: type=gha,scope=server
+          cache-to: type=gha,mode=max,scope=server
+          tags: ${{ steps.meta.outputs.server_tags }}
+
+      - name: Build and push puppy-stardew-manager
+        uses: docker/build-push-action@v6
+        with:
+          context: ./docker/manager
+          file: ./docker/manager/Dockerfile
+          platforms: linux/amd64
+          push: true
+          cache-from: type=gha,scope=manager
+          cache-to: type=gha,mode=max,scope=manager
+          tags: ${{ steps.meta.outputs.manager_tags }}

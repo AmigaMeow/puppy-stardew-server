@@ -1,0 +1,31 @@
+schemaVersion: 1
+id: chat_unstick
+title: 玩家发 !unstick，HostGuard 做一次恢复；冷却期内再发不重复恢复
+category: chat
+tier: T2
+markers: []
+fixture: current
+actions:
+- action: bot
+  do: join
+  args: {count: 1}
+- {action: wait_online, count: 1, timeout_seconds: 120}
+- action: bot
+  do: chat
+  args: {bot: 0, text: '!unstick'}
+- {action: wait_event, type: recovery_start, timeout_seconds: 60}
+- {action: wait_event, type: recovery_end, timeout_seconds: 90, since: scenario}
+- action: bot
+  do: chat
+  args: {bot: 0, text: '!unstick'}
+- {action: sleep, seconds: 20}
+- {action: bot, do: leave}
+- {action: wait_online, count: 0, timeout_seconds: 60}
+expect:
+  required_events: [chat_command, recovery_start, recovery_end]
+  forbidden_events: [restart_requested, safe_mode_enter]
+  final_state: [ACTIVE, IDLE_PAUSED]
+  final_online_count: 0
+timeout_seconds: 600
+confidence: medium
+notes: 第二次 !unstick 在 5 分钟冷却内，应该只回复冷却提示。判定目前只能核对“有恢复”，不能核对“只恢复了一次”，要看报告里的 events.jsonl。

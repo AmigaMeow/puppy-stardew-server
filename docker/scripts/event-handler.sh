@@ -249,6 +249,11 @@ log_info "  - ServerOfflineMode / 服务器离线"
 log_info "  - Save Loaded / 存档加载"
 log_info ""
 
+# Marks when this handler started, so a save load that happened during the wait below can be
+# told apart from an old SMAPI log left over from the previous run.
+# 记录启动时间，用于区分等待期间新加载的存档和上次运行留下的旧日志。
+HANDLER_START_MARK=$(mktemp 2>/dev/null || echo "")
+
 log_info "等待游戏初始化..."
 sleep 20
 
@@ -278,6 +283,15 @@ HEARTBEAT_INTERVAL=3600  # Log heartbeat every ~1 hour worth of lines
 # ============================================
 # -n 0: Start from end of file (ignore old content)
 # -F: Follow file even if rotated/replaced
+
+# The save may already have loaded while we waited (HostGuard loads a few seconds after the
+# title screen). tail -n 0 would miss that line, so check once before streaming.
+# 等待期间存档可能已经加载完（HostGuard 在标题画面几秒后就加载），tail -n 0 会漏掉，先查一次。
+if [ -n "$HANDLER_START_MARK" ] && [ "$SMAPI_LOG" -nt "$HANDLER_START_MARK" ] \
+    && grep -qE "SAVE LOADED SUCCESSFULLY|Context: loaded save" "$SMAPI_LOG" 2>/dev/null; then
+    handle_save_loaded
+fi
+[ -n "$HANDLER_START_MARK" ] && rm -f "$HANDLER_START_MARK"
 
 log_info "开始实时日志监控 (tail -F)..."
 

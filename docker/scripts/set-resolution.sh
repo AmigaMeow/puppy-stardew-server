@@ -5,9 +5,16 @@
 # Usage: set-resolution.sh [WIDTH] [HEIGHT] [REFRESH_RATE]
 # 用法: set-resolution.sh [宽度] [高度] [刷新率]
 
-TARGET_W=${1:-1280}
-TARGET_H=${2:-720}
-TARGET_R=${3:-60}
+sanitize_uint() {
+    case "$1" in
+        ''|*[!0-9]*|0) echo "$2" ;;
+        *) echo "$1" ;;
+    esac
+}
+
+TARGET_W=$(sanitize_uint "${1:-}" 1280)
+TARGET_H=$(sanitize_uint "${2:-}" 720)
+TARGET_R=$(sanitize_uint "${3:-}" 60)
 TARGET_MODE="${TARGET_W}x${TARGET_H}_${TARGET_R}.00"
 SIMPLE_MODE="${TARGET_W}x${TARGET_H}"
 
@@ -34,12 +41,14 @@ if [ -n "$OUTPUT" ]; then
             # 若都失败，尝试使用 cvt 新建 mode
             if command -v cvt >/dev/null 2>&1 && command -v xrandr >/dev/null 2>&1; then
                 echo "[Set-Resolution] 尝试用 cvt 生成 modeline 并添加..."
-                MODELINE=$(cvt ${TARGET_W} ${TARGET_H} ${TARGET_R} 2>/dev/null | sed -n '2p' | sed 's/Modeline //')
+                MODELINE=$(cvt -- "$TARGET_W" "$TARGET_H" "$TARGET_R" 2>/dev/null | sed -n '2p' | sed 's/Modeline //')
                 if [ -n "$MODELINE" ]; then
-                    MODE_NAME=$(echo "$MODELINE" | awk '{print $1}' | tr -d \")
+                    read -r -a MODELINE_ARGS <<< "$MODELINE"
+                    MODE_NAME="${MODELINE_ARGS[0]//\"/}"
+                    MODELINE_ARGS[0]="$MODE_NAME"
                     # Create new mode and add to output
                     # 创建新模式并添加到输出
-                    xrandr --newmode $MODELINE >/dev/null 2>&1 || true
+                    xrandr --newmode "${MODELINE_ARGS[@]}" >/dev/null 2>&1 || true
                     xrandr --addmode "$OUTPUT" "$MODE_NAME" >/dev/null 2>&1 || true
                     # Apply the mode
                     # 应用模式

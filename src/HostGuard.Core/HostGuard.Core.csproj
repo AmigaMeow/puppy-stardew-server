@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    HostGuard.Core: the game-free part of HostGuard (state machine, autopilot decisions,
+    recovery ladder, fingerprints, rule table, chat commands, messages, file IPC, event log,
+    config model). It must never reference Stardew Valley or SMAPI types, so it builds and
+    tests on any machine with the .NET SDK. No NuGet packages: System.Text.Json is part of
+    the net6.0 shared framework.
+  -->
+  <PropertyGroup>
+    <AssemblyName>HostGuard.Core</AssemblyName>
+    <RootNamespace>HostGuard.Core</RootNamespace>
+    <Version>1.0.0</Version>
+    <TargetFramework>net6.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <!-- Stardew 1.6 runs on .NET 6; newer SDKs warn that net6.0 is out of support. -->
+    <CheckEolTargetFramework>false</CheckEolTargetFramework>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+</Project>

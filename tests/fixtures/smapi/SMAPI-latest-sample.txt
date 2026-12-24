@@ -1,0 +1,4 @@
+[05:58:00 INFO  SMAPI] SMAPI 4.5.2 with Stardew Valley 1.6.15 build 24356 on Unix 5.15.0.0
+[05:58:10 INFO  HostGuard] 联机存档已加载：Farm_123456789
+[06:00:12 INFO  game] Saving...
+[06:00:20 ERROR HostGuard] 处理状态时出错：示例错误，只用于测试日志匹配

@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "tick": 500,
+  "wallClockUtc": "2026-12-16T06:00:00.000Z",
+  "pid": 4321,
+  "state": "IDLE_PAUSED",
+  "since": "2026-12-16T05:50:00.000Z",
+  "onlineCount": 0,
+  "onlinePlayers": [],
+  "date": { "season": "spring", "day": 12, "year": 1, "time": 610, "dayNumber": 12 },
+  "snapshot": {
+    "location": "FarmHouse", "tileX": 9, "tileY": 9, "inBed": false, "isPaused": true,
+    "menuType": null, "dialogueUp": false, "dialogueHash": null,
+    "eventId": null, "eventSkippable": null, "eventCommandIndex": null, "isFestivalEvent": false,
+    "isFestivalDay": false, "festivalId": null, "inFestival": false,
+    "minigame": null, "readyChecks": [], "netReady": true, "saveName": "Farm_123456789"
+  },
+  "noProgressSeconds": 0,
+  "lastFingerprintId": null,
+  "recovery": null,
+  "safeMode": false,
+  "policy": { "festivalPolicy": "attend", "eventPolicy": "play", "overrideExpiresUtc": null },
+  "versions": { "game": "1.6.15", "smapi": "4.5.2", "hostguard": "1.0.0", "rules": 3 },
+  "degraded": [],
+  "testMode": true
+}

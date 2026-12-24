@@ -1,0 +1,18 @@
+schemaVersion: 1
+id: backup_after_save
+title: 每个游戏日存档后，Supervisor 做一份 daily 备份
+category: backup
+tier: T1
+markers: [smoke]
+fixture: current
+actions:
+- {action: advance_day}
+- {action: wait_event, type: saved, timeout_seconds: 60, since: scenario}
+- {action: check_backup, kind: daily, timeout_seconds: 120}
+expect:
+  day_advanced: true
+  required_events: [saved]
+  final_state: [ACTIVE, IDLE_PAUSED]
+timeout_seconds: 600
+confidence: high
+notes: 按 saved 事件里的 saveName、season、day、year 找 backups/hostguard/daily/<存档>-<时间>-<季><日>y<年>.tar.gz。需要 BACKUP_ON_GAME_DAY=true（默认）。

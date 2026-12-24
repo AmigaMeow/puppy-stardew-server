@@ -1,0 +1,17 @@
+# 冒烟：命令通道能用（写 commands/*.json，HostGuard 处理后写 done/）。
+schemaVersion: 1
+id: smoke_ipc_dump_snapshot
+title: 文件命令通道能用（dump_snapshot 有回执）
+category: smoke
+tier: T1
+markers: [smoke]
+fixture: current
+actions:
+- {action: hostguard_command, type: dump_snapshot}
+- {action: wait_event, type: command_received, timeout_seconds: 15, since: scenario}
+expect:
+  final_state: [ACTIVE, IDLE_PAUSED]
+  required_events: [command_received]
+timeout_seconds: 90
+confidence: medium
+notes: 合同里有 command_received 事件类型，但没写每条命令都一定会记；如果 HostGuard 不记，这一项会失败，需要对一下实现。

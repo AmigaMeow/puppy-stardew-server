@@ -1,0 +1,23 @@
+schemaVersion: 1
+id: wedding_day
+title: 婚礼当天，过场放完，房主和玩家都不卡在“等待其他玩家”
+category: event
+tier: T1
+markers: []
+fixture: current
+preconditions: [wedding_tomorrow]
+actions:
+- {action: advance_day, timeout_seconds: 420}
+- {action: wait_state, states: [IN_EVENT], timeout_seconds: 120}
+- {action: wait_state, states: [ACTIVE, IDLE_PAUSED], timeout_seconds: 300}
+expect:
+  day_advanced: true
+  seen_snapshot:
+  - {state: IN_EVENT}
+  max_stuck_seconds: 60
+  final_state: [ACTIVE, IDLE_PAUSED]
+  forbidden_events: [safe_mode_enter, restart_requested]
+  no_log_patterns: ['ERROR HostGuard\]']
+timeout_seconds: 900
+confidence: medium
+notes: 测试存档里要先安排好第二天的婚礼（求婚后 3 天，房主或者某个玩家和村民结婚都行）。先等房主进入 IN_EVENT（婚礼过场），再等回到正常，避免过场还没开始就判通过。婚礼过场的 eventId 合同里没定，所以不核对 eventId。两个玩家之间的婚礼需要 T2，这里没写。

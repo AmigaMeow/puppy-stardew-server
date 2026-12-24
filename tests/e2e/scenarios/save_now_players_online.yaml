@@ -1,0 +1,20 @@
+schemaVersion: 1
+id: save_now_players_online
+title: 有玩家在线时 save_now 被拒绝（players_online）
+category: backup
+tier: T2
+markers: []
+fixture: current
+actions:
+- action: bot
+  do: join
+  args: {count: 1}
+- {action: wait_online, count: 1, timeout_seconds: 120}
+- {action: hostguard_command, type: save_now, expect_error: players_online}
+- {action: bot, do: leave}
+- {action: wait_online, count: 0, timeout_seconds: 60}
+expect:
+  forbidden_events: [saved]
+  final_online_count: 0
+timeout_seconds: 400
+confidence: high

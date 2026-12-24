@@ -134,11 +134,17 @@ function verifyToken(token) {
     return false;
   }
   try {
-    jwt.verify(token, panelConfig.jwtSecret);
-    return true;
+    return isLoginPayload(jwt.verify(token, panelConfig.jwtSecret));
   } catch (e) {
     return false;
   }
+}
+
+// Only real login tokens open the panel. Every special-purpose token (today the 60-second
+// download links, purpose:"download") carries a `purpose` claim and is checked by its own route.
+function isLoginPayload(payload) {
+  return !!payload && typeof payload === 'object' &&
+    !Object.prototype.hasOwnProperty.call(payload, 'purpose');
 }
 
 function signDownloadToken(filename) {
@@ -337,12 +343,16 @@ function verifyMiddleware(req, res, next) {
   }
 
   const token = authHeader.slice(7);
+  let payload;
   try {
-    jwt.verify(token, panelConfig.jwtSecret);
-    next();
+    payload = jwt.verify(token, panelConfig.jwtSecret);
   } catch (e) {
     return res.status(401).json({ error: 'Invalid or expired token' });
   }
+  if (!isLoginPayload(payload)) {
+    return res.status(401).json({ error: 'Invalid or expired token' });
+  }
+  next();
 }
 
 module.exports = {

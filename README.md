@@ -31,13 +31,16 @@ English | [中文](README_CN.md)
 
 > **This project is actively developed and welcomes community contributions** — bug fixes, security patches, and **new features** are all fair game. See [CONTRIBUTING.md](CONTRIBUTING.md) to get started. Licensed under **MIT**: free to use, modify, and redistribute, including for **commercial purposes**.
 
-**What this project is.** A Dockerized, *always-on dedicated host* for Stardew Valley. The container runs the actual game and acts as the multiplayer host. This works well for casual day-to-day play and for keeping a world available 24/7.
+**What this project is.** A Dockerized, *always-on dedicated host* for Stardew Valley. The container runs the actual game and acts as the multiplayer host, paired with the built-in open-source **HostGuard 1.0.0** mod, an external **Supervisor**, and a **Web Management Panel** for 24/7 unattended operation.
 
-**The fundamental limitation you should understand before relying on it.** Stardew Valley has no real "dedicated server" concept — **the host is a full game participant**, not a passive server process. Whenever the game takes control of the host (festivals, non-skippable events, certain cutscenes, forced animations), an unattended headless host can stall, which blocks connected players. The bundled mods paper over the common cases (hiding the host, instant sleep, skipping *skippable* events) but **cannot fully solve this** — see [KNOWN_ISSUES.md](KNOWN_ISSUES.md). In particular, **festivals and non-skippable events are not handled**, and a container restart currently requires a one-time manual save reload to re-init multiplayer. Ideas and PRs that improve on any of this are especially welcome.
+**Architecture & HostGuard improvements.** Stardew Valley has no official headless dedicated-server mode — **the host is a full game participant**. Historically, festivals, weddings, non-skippable events, and container restarts (requiring manual VNC save reloads under `ServerAutoLoad`) were major pain points. The bundled **HostGuard (MIT, adapted from JunimoServer)** — now shipping with precompiled `HostGuard.dll` and `HostGuard.Core.dll` built and live-verified against **Stardew Valley 1.6.15 + SMAPI 4.5.2** — addresses these systematically:
+- **Unattended co-op auto-load (no VNC after setup):** loads the save directly in co-op host mode (`multiplayerMode = 2`) and verifies UDP `24642` is listening;
+- **Festival, wedding, cutscene & stuck-recovery automation:** handles all 8 main festivals (entry, countdown with `!event` skip, main event start, exit, timeout backstop) and all 4 Stardew 1.6 passive festivals, skips non-skippable host-blocking cutscenes, completes weddings without stalling clients, and runs L0–L5 stuck recovery with safe mode;
+- **External Supervisor & Web Panel:** heartbeat monitoring, bounded restarts with `HALTED` protection, per-day and season-end save backups, Discord / Telegram / webhook alerts, and a live "Host Status" page.
 
-**Best fit:** hobbyist and community setups that want a 24/7 persistent world and can accept occasional manual intervention.
+See [`docs/hostguard/`](docs/hostguard/README.md) and [KNOWN_ISSUES.md](KNOWN_ISSUES.md). You can switch back to the legacy mod stack at any time by setting `HOSTGUARD_ENABLED=false` in `.env` (saves are backed up automatically before switching).
 
-**If your goal is simply "let a few friends play together easily across platforms (PC / Mac / Android / iOS)",** a *human-hosted* game combined with a virtual-LAN / relay layer (so clients join over IP across NAT) is far more robust, because a real human at the host handles festivals and events naturally. That direction avoids the engine limitations above entirely.
+**Best fit:** hobbyist and community groups wanting a 24/7 persistent Stardew Valley world accessible across PC / Mac / Android / iOS via IP direct join or self-hosted frp relay.
 
 ---
 
@@ -69,12 +72,13 @@ graph TB
     subgraph "Docker Container"
         Entry[Entrypoint Script]
         Steam[SteamCMD<br/>Game Downloader]
-        SMAPI[SMAPI 4.3.2<br/>Mod Loader]
+        SMAPI[SMAPI 4.5.2<br/>Mod Loader]
+        Sup[Supervisor<br/>Heartbeat / Backup / Alerts]
 
         subgraph "Game Mods"
+            HG[HostGuard v1.0.0<br/>Co-op AutoLoad + Festivals/Recovery]
             AHH[AutoHideHost v1.2.2<br/>Instant Sleep + Hidden Host]
             AOS[Always On Server v1.20.3<br/>24/7 Automation]
-            SAL[ServerAutoLoad v1.2.1<br/>Auto Load Save]
             SLG[Skill Level Guard v1.4.0<br/>Skill Protection]
         end
 
@@ -94,20 +98,23 @@ graph TB
 
     VNC -.-> Entry
     Entry --> Steam
+    Entry --> Sup
     Steam --> SMAPI
+    SMAPI --> HG
     SMAPI --> AHH
     SMAPI --> AOS
-    SMAPI --> SAL
     SMAPI --> SLG
+    HG --> Game
     AHH --> Game
     AOS --> Game
-    SAL --> Game
     SLG --> Game
+    Sup -.-> Game
 
     Game -.-> Saves
     Game -.-> Config
     Steam -.-> SteamData
 
+    style HG fill:#98FB98
     style AHH fill:#90EE90
     style Game fill:#FFD700
     style SMAPI fill:#87CEEB
@@ -206,17 +213,16 @@ The script will:
 - 2GB RAM minimum, 4GB recommended
 - 2GB free disk space
 
-#### Step 1: Download Configuration Files
+#### Step 1: Download Repository & Build Files
 
 ```bash
-# Clone the repository
+# Clone the repository (recommended)
 git clone https://github.com/AmigaMeow/puppy-stardew-server.git
 cd puppy-stardew-server
 
-# Or download files directly
-mkdir puppy-stardew && cd puppy-stardew
-wget https://raw.githubusercontent.com/AmigaMeow/puppy-stardew-server/main/docker-compose.yml
-wget https://raw.githubusercontent.com/AmigaMeow/puppy-stardew-server/main/.env.example
+# Or download the full repository archive without git (the ./docker folder is needed to build)
+mkdir -p puppy-stardew-server && cd puppy-stardew-server
+curl -fsSL https://github.com/AmigaMeow/puppy-stardew-server/archive/refs/heads/main.tar.gz | tar -xz --strip-components=1
 ```
 
 #### Step 2: Configure Environment
@@ -257,8 +263,8 @@ chown -R 1000:1000 data/
 #### Step 4: Start the Server
 
 ```bash
-# Start the server
-docker compose up -d
+# Build the local image and start the server
+docker compose up -d --build
 
 # View logs
 docker logs -f puppy-stardew
@@ -334,6 +340,9 @@ Access the web panel at `http://your-server-ip:18642`
 | **AutoHideHost** | v1.2.2 | Custom mod - Hides host player and enables instant sleep | Seamless day-night transitions |
 | **ServerAutoLoad** | v1.2.1 | Custom mod - Automatically loads your save on startup | No manual VNC loading needed |
 | **✨ Skill Level Guard** | v1.4.0 | **NEW** - Prevents forced Level 10 bug & enables auto-activation | XP-based level calculation + Auto Mode activation |
+| **HostGuard** | v1.0.0 | Custom mod (MIT, adapted from JunimoServer) - unattended host: co-op auto-load, festivals, weddings, cutscenes, stuck detection and recovery, chat commands | Precompiled `HostGuard.dll` + `HostGuard.Core.dll` included (built & verified on Stardew Valley 1.6.15 + SMAPI 4.5.2; source in `src/HostGuard/`, rebuild via `bash src/HostGuard/build.sh`) |
+
+**HostGuard (enabled by default):** precompiled `HostGuard.dll` and `HostGuard.Core.dll` are shipped in `docker/mods/HostGuard/`. When active, HostGuard automatically parks `ServerAutoLoad` and `AutoHideHost` (avoiding `DialogueBox` / warp / `ReadyCheckDialog` conflicts during festivals and recovery) and turns off Always On Server's festival handling (nothing is deleted; saves are backed up first). Set `DISABLE_AUTOHIDEHOST=false` if you explicitly want `AutoHideHost` alongside HostGuard, or `HOSTGUARD_ENABLED=false` to revert cleanly to the legacy stack. A Supervisor process alongside the game monitors heartbeats, restarts hung games within limits, creates per-day and season-end save backups, and sends Discord / Telegram / webhook alerts; the web panel adds a "Host Status" page. `SAVE_NAME` in `.env`, when set, always decides which save is loaded. Verified live on Stardew Valley 1.6.15 + SMAPI 4.5.2 (unattended co-op reload with UDP 24642 bound, daily/manual backups, and 18/18 T1 E2E scenarios covering all 8 main festivals and 4 passive 1.6 festivals); interactive multi-player human client scenarios (T2) remain recommended to test on your own server. Docs (Chinese): [`docs/hostguard/`](docs/hostguard/README.md).
 
 **What's New in v1.0.58:**
 - 🎉 **Fixed**: Always On Server auto-enables correctly after container restart
@@ -376,11 +385,16 @@ docker compose down
 <details>
 <summary><b>Update to Latest Version</b></summary>
 
+The image is built from this folder (`build: ./docker`), so `docker compose up -d` alone does **not** pick up new code: always rebuild.
+
 ```bash
-docker compose down
-docker pull truemanlive/puppy-stardew-server:latest
-docker compose up -d
+git pull
+docker compose up -d --build
 ```
+
+Or run `./update.sh`: it does `git pull --ff-only`, backs up `data/saves/` to `backups/`, runs `docker compose build` (the server keeps running meanwhile) and `docker compose up -d`, then waits up to `UPDATE_SMOKE_TIMEOUT` seconds (default 600) for the game to run and co-op to open. If that does not happen (or `docker compose up -d` itself fails) it starts the last image that passed this check again and exits with an error (the git code is not rolled back; the command for that is printed). Images that passed are recorded in `data/.update-state`; only they become the `:previous` rollback point. If the script is interrupted (Ctrl-C, SSH drop) after the build, it keeps the last checked image as `:previous` and says whether the server already runs the new, unchecked image; run `./update.sh --no-pull` again to check it (it does not roll back by itself when interrupted). `./update.sh --no-pull` rebuilds the code you already have; `--no-smoke` skips the check, `--no-rollback` only reports.
+
+Using the frp relay (`docker-compose.relay.yml`)? frpc now runs with no capabilities, so the token file must be mode 644 inside a mode-700 folder. A token written by an older `set-token.sh` (mode 600) cannot be read any more: run `./docker/relay/set-token.sh` again, or `chmod 644 data/relay/frp_token` (see `docs/hostguard/networking.md` §4.6).
 </details>
 
 <details>
@@ -390,7 +404,9 @@ docker compose up -d
 # Manual backup
 tar -czf backup-$(date +%Y%m%d).tar.gz data/saves/
 
-# Or use the backup script (after running quick-start.sh)
+# Or use the backup script (after running quick-start.sh). While the server runs with the
+# Supervisor on, it asks the Supervisor (data/backups/hostguard/manual/); otherwise, or with
+# --legacy, it packs data/saves into ./backups/
 ./backup.sh
 ```
 </details>
@@ -505,7 +521,8 @@ docker attach puppy-stardew
 2. Verify Steam credentials in `.env`
 3. Ensure you own Stardew Valley on Steam
 4. Check disk space: `df -h`
-5. Restart: `docker compose restart`
+5. If running on newer cloud x86-64 CPUs and logs show `LLVM ERROR: 64-bit code requested on a subtarget that doesn't support it!` (Ubuntu 22.04 Mesa `llvmpipe` crash), set `GALLIUM_DRIVER=softpipe` in `.env` and run `docker compose up -d`
+6. Restart: `docker compose restart`
 </details>
 
 <details>
@@ -538,11 +555,10 @@ docker attach puppy-stardew
 
 If you still experience this after updating:
 
-1. **Pull latest image**:
+1. **Update and rebuild the image**:
    ```bash
-   docker compose down
-   docker pull truemanlive/puppy-stardew-server:latest
-   docker compose up -d
+   git pull
+   docker compose up -d --build
    ```
 
 2. **Check mod version**:
@@ -567,17 +583,17 @@ The server automatically restarts the game if it crashes. Restarts are rate-limi
 
 **Configuration** (via environment variables in `.env`):
 ```env
-ENABLE_CRASH_RESTART=true        # Enable/disable auto-restart (default: true)
-CRASH_RESTART_DELAY=10           # Seconds to wait before restarting (default: 10)
-CRASH_RESTART_MAX=5              # Max restarts within the cooldown window (default: 5)
-CRASH_RESTART_COOLDOWN=3600      # Cooldown window in seconds (default: 3600 = 1 hour)
+ENABLE_CRASH_RESTART=true        # Enable/disable auto-restart (default: false)
+MAX_CRASH_RESTARTS=5             # Max restarts within 5 minutes (default: 5)
 ```
 
 **How it works:**
-- If the game process exits unexpectedly, the entrypoint script detects it and restarts
-- A maximum of `CRASH_RESTART_MAX` restarts are allowed within `CRASH_RESTART_COOLDOWN` seconds
+- If the game process exits unexpectedly, `crash-monitor.sh` restarts it after 10 seconds
+- A maximum of `MAX_CRASH_RESTARTS` restarts are allowed within 5 minutes
 - If the limit is exceeded, the container stops to prevent restart loops
 - Check logs for restart events: `docker logs puppy-stardew | grep "restart"`
+- With the HostGuard Supervisor on (the default), `ENABLE_CRASH_RESTART=true` is recommended: a Supervisor restart then restarts only the game; with `false` it restarts the whole container (web panel included)
+- On `docker stop` the game gets `GAME_STOP_GRACE` seconds (default 20, at least 2) to exit cleanly. Docker itself waits `STOP_GRACE_PERIOD` (default `40s`) before killing the container; keep it at least 15 seconds longer than `GAME_STOP_GRACE` (the Supervisor and the other helpers also need time to shut down)
 
 </details>
 
@@ -730,11 +746,12 @@ echo "your_steam_password" | docker secret create steam_password -
 echo "your_vnc_password" | docker secret create vnc_password -
 ```
 
-**Step 2:** Update `docker-compose.yml`:
+**Step 2:** Update `docker-compose.yml` (add these keys to the existing `stardew-server` service; keep its `build: ./docker` and `image: puppy-stardew-server:local`, because this repository builds the image locally with HostGuard, the Supervisor and the hardened scripts in it — the older prebuilt `truemanlive/puppy-stardew-server` image from Docker Hub does not contain them):
 ```yaml
 services:
-  stardew:
-    image: truemanlive/puppy-stardew-server:latest
+  stardew-server:
+    build: ./docker
+    image: puppy-stardew-server:local
     secrets:
       - steam_username
       - steam_password
@@ -848,7 +865,8 @@ This saves ~50MB RAM.
 - Game files are downloaded via YOUR Steam account
 - This is NOT a piracy tool
 - Mods follow their original licenses:
-  - Always On Server: [GPL-3.0](https://github.com/funny-snek/Always-On-Server-for-Multiplayer)
+  - Always On Server: [Unlicense](https://github.com/funny-snek/Always-On-Server-for-Multiplayer) (public domain; the 1.6 build used here is the [perkmi fork](https://github.com/perkmi/Always-On-Server-for-Multiplayer))
+  - HostGuard: MIT (custom mod for this project, adapted from [JunimoServer](https://github.com/stardew-valley-dedicated-server/server), MIT; see `THIRD_PARTY_NOTICES.md`)
   - ServerAutoLoad: MIT (custom mod for this project)
   - AutoHideHost: MIT (custom mod for this project)
   - Skill Level Guard: MIT (custom mod for this project)

@@ -1,0 +1,16 @@
+schemaVersion: 1
+id: save_now_idle
+title: 没人在线时 save_now 能立即存档
+category: backup
+tier: T1
+markers: []
+fixture: current
+actions:
+- {action: hostguard_command, type: save_now}
+- {action: wait_event, type: saved, timeout_seconds: 60, since: scenario}
+expect:
+  required_events: [saved]
+  final_state: [ACTIVE, IDLE_PAUSED]
+timeout_seconds: 120
+confidence: medium
+notes: save_now 会把当前状态写进存档，所以算作改动存档，跑之前会先备份。合同没写 save_now 一定会产生 saved 事件，第一次跑时核对。

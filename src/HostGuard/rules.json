@@ -1,0 +1,31 @@
+{
+  "version": 3,
+  "note": "HostGuard 默认规则表。只写了确定在星露谷 1.6 里存在的菜单类名。match 的字段全部相等才算命中，字段多的规则优先，一样多按文件顺序。改完可以用面板的“重新加载规则”或聊天 !admin reload 生效；有错误时整个文件不生效，继续用旧规则。",
+  "rules": [
+    {
+      "id": "shipping-menu",
+      "match": { "menuType": "ShippingMenu" },
+      "action": { "type": "confirm_menu" },
+      "note": "过夜出货结算菜单（StardewValley.Menus.ShippingMenu），按确定继续。"
+    },
+    {
+      "id": "level-up-menu",
+      "match": { "menuType": "LevelUpMenu" },
+      "action": { "type": "confirm_menu" },
+      "note": "升级菜单（StardewValley.Menus.LevelUpMenu）。普通升级按确定即可；5 级和 10 级要选职业，游戏层的 confirm_menu 能不能替房主选职业还没在游戏里验证过，选不了会走恢复阶梯。"
+    },
+    {
+      "id": "letter-viewer",
+      "match": { "menuType": "LetterViewerMenu" },
+      "action": { "type": "close_menu" },
+      "note": "信件查看（StardewValley.Menus.LetterViewerMenu），直接关掉。信里附带的物品会不会丢还没验证，房主的物品一般不重要。"
+    },
+    {
+      "id": "dialogue-box",
+      "enabled": false,
+      "match": { "menuType": "DialogueBox" },
+      "action": { "type": "advance_dialogue" },
+      "note": "对话框（StardewValley.Menus.DialogueBox）。默认关闭：自动驾驶内置的 R2 已经会在对话停留 DialogueAdvanceDelayMs 之后推进，打开这条会跳过这个等待。选择题不会被推进。"
+    }
+  ]
+}

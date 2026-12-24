@@ -1,0 +1,32 @@
+# 由 tools/enumerate_scenarios.py 生成，不要手改；改 tests/e2e/e2elib/catalog.py 后重新生成。
+schemaVersion: 1
+id: festival_day_winter8
+title: 冰雪节当天没人在线，房主能睡过去
+category: festival
+tier: T1
+markers: [slow]
+fixture: day_before_winter8
+preconditions: []
+actions:
+- {action: advance_day}
+- action: wait_state
+  states: [ACTIVE, IDLE_PAUSED]
+  timeout_seconds: 120
+- {action: sleep, seconds: 20}
+- {action: advance_day}
+expect:
+  day_advanced: true
+  final_date: {season: winter, day: 9}
+  max_stuck_seconds: 60
+  final_state: [ACTIVE, IDLE_PAUSED]
+  seen_snapshot:
+  - {isFestivalDay: true, festivalId: winter8}
+  required_events:
+  - {type: day_started, min_count: 2}
+  - saved
+  forbidden_events: [safe_mode_enter, restart_requested]
+  no_log_patterns: ['ERROR HostGuard\]', '\[HostGuard\].*处理出错', 联机服务状态异常]
+timeout_seconds: 1200
+confidence: high
+notes: 夹具先用 debug 命令设到冰雪节前一天，再真睡一晚进入节日当天（debug 直接设到节日当天不会加载节日数据）。seen_snapshot 顺便核对节日目录里的日期和 festivalId。
+generated_by: tools/enumerate_scenarios.py

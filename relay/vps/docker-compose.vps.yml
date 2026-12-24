@@ -1,0 +1,73 @@
+# =============================================================================
+# frps for the Puppy Stardew relay VPS (relay-frp profile, VPS side)
+# 小狗星谷中继 VPS 上的 frps（relay-frp 部署形态的 VPS 端）
+#
+# Normally started by install-vps.sh. By hand, in the install directory:
+# 一般由 install-vps.sh 启动。手动启动（在安装目录里）：
+#
+#   docker compose -f docker-compose.vps.yml --env-file .env up -d
+#
+# Open on the VPS firewall AND the cloud provider's security group:
+#   24642/udp (game), FRPS_BIND_PORT/tcp (default 7000, frpc control), SSH.
+# 需要在 VPS 防火墙和云厂商安全组里都放行：24642/udp、FRPS_BIND_PORT/tcp（默认 7000）、SSH。
+# =============================================================================
+
+services:
+  frps:
+    # Pinned: tag AND multi-arch index digest, read from Docker Hub on
+    # 2026-12-16 (tag v0.72.1, last_updated 2026-12-11).
+    # 钉死版本：标签 + 多架构镜像摘要（2026-12-16 从 Docker Hub 读取）。
+    image: fatedier/frps:v0.72.1@sha256:046bd956b6c3cae4ce0756081536ec09d2fe797b4e55a0dcea3e8b63123a6b1a
+    container_name: puppy-frps
+    restart: unless-stopped
+
+    # Host network: frps listens directly on the VPS addresses (IPv4 and,
+    # with FRPS_BIND_ADDR="::", IPv6). No Docker NAT in the UDP path.
+    # frps only opens bindPort and 24642 (see frps.toml.tpl: allowPorts).
+    # host 网络：frps 直接监听 VPS 地址，UDP 不经过 Docker 的 NAT。
+    # frps 只会打开控制端口和 24642（见 frps.toml.tpl 的 allowPorts）。
+    network_mode: host
+
+    # Official image ENTRYPOINT is /usr/bin/frps.
+    command: ["-c", "/etc/frp/frps.toml"]
+
+    environment:
+      - FRPS_BIND_ADDR=${FRPS_BIND_ADDR:-0.0.0.0}
+      - FRPS_BIND_PORT=${FRPS_BIND_PORT:-7000}
+      - TZ=${TZ:-UTC}
+
+    secrets:
+      - frp_token
+
+    volumes:
+      # Mounted with a .toml name so frps detects the format.
+      # 挂载成 .toml 文件名，让 frps 按扩展名识别格式。
+      - ./frps.toml.tpl:/etc/frp/frps.toml:ro
+
+    # No DAC_READ_SEARCH (with Docker's default seccomp profile it also allows
+    # open_by_handle_at, a known way to read host files). frps runs as root in the container
+    # and the token file is root's own (install-vps.sh runs as root, mode 600), so it can be
+    # read without it.
+    # 不加 DAC_READ_SEARCH（在 Docker 默认的 seccomp 下它还允许 open_by_handle_at，能用来读宿主机
+    # 上的文件）。frps 在容器里是 root，令牌文件也归 root（install-vps.sh 用 root 运行，权限 600），不需要它。
+    read_only: true
+    cap_drop:
+      - ALL
+    cap_add:
+      # Only needed if FRPS_BIND_PORT is below 1024 (e.g. 443).
+      # 只有控制端口小于 1024（例如 443）时才需要。
+      - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
+
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+secrets:
+  frp_token:
+    # Created by install-vps.sh (mode 600, owned by root). Never commit it.
+    # 由 install-vps.sh 生成（权限 600，归 root），不要提交到任何仓库。
+    file: ./frp_token

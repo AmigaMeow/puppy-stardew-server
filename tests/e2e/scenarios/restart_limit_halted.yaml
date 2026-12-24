@@ -1,0 +1,29 @@
+schemaVersion: 1
+id: restart_limit_halted
+title: 同一游戏日 L5 两次，Supervisor 进入 HALTED 不再自动重启
+category: restart
+tier: T1
+markers: [destructive]
+fixture: current
+preconditions: [restart_budget]
+actions:
+- action: hostguard_command
+  type: force_level
+  args: {level: L5}
+- {action: wait_restart, timeout_seconds: 900}
+- {action: sleep, seconds: 10}
+- action: hostguard_command
+  type: force_level
+  args: {level: L5}
+- action: supervisor_status
+  expect: {halted: true}
+  timeout_seconds: 300
+- {action: supervisor_clear_halt}
+- action: supervisor_status
+  expect: {halted: false}
+expect:
+  pid_changed: true
+  required_events: [{type: restart_requested, min_count: 2}]
+timeout_seconds: 1500
+confidence: medium
+notes: 第二次 L5 后 Supervisor 应该 HALTED、只发通知。最后测试台会调用 POST /api/halt/clear 解除。解除后 Supervisor 会不会补做那次重启，合同没写；跑完请看一眼服务器状态。会占用 Supervisor 一小时内的重启次数。

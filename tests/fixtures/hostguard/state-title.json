@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "tick": 3,
+  "wallClockUtc": "2026-12-16T04:00:00.000Z",
+  "pid": 4321,
+  "state": "TITLE",
+  "since": "2026-12-16T03:59:58.000Z",
+  "onlineCount": 0,
+  "onlinePlayers": [],
+  "date": null,
+  "snapshot": null,
+  "noProgressSeconds": 0,
+  "lastFingerprintId": null,
+  "recovery": null,
+  "safeMode": false,
+  "policy": { "festivalPolicy": "attend", "eventPolicy": "play", "overrideExpiresUtc": null },
+  "versions": { "game": "1.6.15", "smapi": "4.5.2", "hostguard": "1.0.0", "rules": 3 },
+  "degraded": []
+}

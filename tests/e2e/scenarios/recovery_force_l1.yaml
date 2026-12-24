@@ -1,0 +1,21 @@
+schemaVersion: 1
+id: recovery_force_l1
+title: force_level L1 能完整走一遍恢复并回到正常
+category: recovery
+tier: T1
+markers: [smoke]
+fixture: current
+actions:
+- action: hostguard_command
+  type: force_level
+  args: {level: L1}
+- {action: wait_event, type: recovery_end, timeout_seconds: 60, since: scenario}
+- {action: wait_state, states: [ACTIVE, IDLE_PAUSED], timeout_seconds: 60}
+expect:
+  required_events: [recovery_start, recovery_end]
+  forbidden_events: [restart_requested, safe_mode_enter]
+  final_state: [ACTIVE, IDLE_PAUSED]
+  max_stuck_seconds: 60
+timeout_seconds: 180
+confidence: medium
+notes: 合同没写房主不卡时 force_level 会不会照样写 recovery_start/recovery_end，第一次跑时核对一下。

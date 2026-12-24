@@ -1028,3 +1028,88 @@ body {
   width: 16px;
   height: 16px;
 }
+
+/* ─── HostGuard (房主状态) page ──────────────────────────────── */
+
+.hg-banner {
+  padding: 10px 14px;
+  border-radius: 8px;
+  margin-bottom: 12px;
+  font-size: 14px;
+  line-height: 1.5;
+  border: 1px solid var(--border);
+  background: var(--bg-tertiary);
+  word-break: break-word;
+}
+.hg-banner-info  { border-color: var(--accent-info);  color: var(--text-primary); }
+.hg-banner-ok    { border-color: var(--accent);       color: var(--text-primary); }
+.hg-banner-warn  { border-color: var(--accent-warn);  color: var(--accent-warn); }
+.hg-banner-error { border-color: var(--accent-error); color: var(--accent-error); }
+
+.hg-tone-ok    { color: var(--accent); }
+.hg-tone-info  { color: var(--accent-info); }
+.hg-tone-warn  { color: var(--accent-warn); }
+.hg-tone-error { color: var(--accent-error); }
+.hg-tone-muted { color: var(--text-muted); }
+
+.hg-updated, .hg-small { font-size: 12px; color: var(--text-muted); }
+.hg-note { font-size: 13px; color: var(--text-secondary); margin: 0 0 12px; line-height: 1.5; }
+.hg-note:empty { display: none; }
+.hg-detail-value { word-break: break-word; }
+.hg-detail-value code, .hg-table code { font-size: 12px; }
+.hg-list { margin: 4px 0 0 18px; padding: 0; font-size: 13px; }
+.hg-list li { margin: 2px 0; word-break: break-word; }
+.hg-subtitle { margin: 16px 0 8px; font-size: 14px; }
+
+.hg-actions { flex-wrap: wrap; }
+.hg-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+.hg-form .form-row { flex-wrap: wrap; align-items: center; }
+.hg-form .detail-label { margin-bottom: 6px; }
+.hg-input-short { width: 90px; min-width: 0; flex: 0 0 auto; }
+.hg-form > .input { width: 100%; }
+.hg-form .form-row > input[type="text"] { flex: 1 1 200px; }
+.hg-unit { font-size: 13px; color: var(--text-secondary); }
+
+.hg-table-wrap { overflow-x: auto; }
+.hg-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.hg-table th, .hg-table td {
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+.hg-table th { color: var(--text-secondary); font-weight: 600; }
+.hg-nowrap { white-space: nowrap; }
+.hg-break { word-break: break-word; }
+
+.hg-rules-text {
+  width: 100%;
+  min-height: 320px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  margin: 12px 0;
+  resize: vertical;
+}
+.hg-rules-text[readonly] { opacity: 0.85; }
+
+.hg-modal-dialog { max-width: 900px; text-align: left; }
+.hg-modal-body {
+  max-height: 60vh;
+  overflow: auto;
+  background: var(--console-bg);
+  padding: 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  margin-bottom: 16px;
+}
+
+@media (max-width: 768px) {
+  .hg-form-grid { grid-template-columns: 1fr; }
+}

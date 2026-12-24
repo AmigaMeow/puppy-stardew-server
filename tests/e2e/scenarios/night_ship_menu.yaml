@@ -1,0 +1,20 @@
+schemaVersion: 1
+id: night_ship_menu
+title: 晚上弹出货菜单，房主自动确认后进入第二天
+category: menu
+tier: T1
+markers: [night]
+fixture: current
+preconditions: [shipping_bin_items]
+actions:
+- {action: advance_day, timeout_seconds: 420}
+expect:
+  day_advanced: true
+  seen_snapshot:
+  - {menuType: ShippingMenu}
+  max_stuck_seconds: 60
+  final_state: [ACTIVE, IDLE_PAUSED]
+  forbidden_events: [safe_mode_enter, restart_requested]
+timeout_seconds: 600
+confidence: medium
+notes: 测试台没法往出货箱里放东西，要先用 VNC 放一件。seen_snapshot 按合同示例假定 menuType 写的是类名 ShippingMenu；菜单如果在一秒之内就被关掉，状态采样可能看不到，这时看 events.jsonl 里的 rule_hit。

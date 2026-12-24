@@ -1,0 +1,24 @@
+# 由 tools/enumerate_scenarios.py 生成，不要手改；改 tests/e2e/e2elib/catalog.py 后重新生成。
+schemaVersion: 1
+id: passive_festival_troutderby
+title: 鳟鱼大赛（1.6 被动节日）期间没人在线，房主每天都能睡过去
+category: passive_festival
+tier: T1
+markers: [slow]
+fixture: day_before_troutderby
+preconditions: []
+actions:
+- {action: advance_day, nights: 3}
+expect:
+  day_advanced: true
+  final_date: {season: summer, day: 22}
+  max_stuck_seconds: 60
+  final_state: [ACTIVE, IDLE_PAUSED]
+  required_events:
+  - {type: day_started, min_count: 3}
+  forbidden_events: [safe_mode_enter, restart_requested]
+  no_log_patterns: ['ERROR HostGuard\]', '\[HostGuard\].*处理出错', 联机服务状态异常]
+timeout_seconds: 1800
+confidence: medium
+notes: 1.6 新增。日期未在游戏数据里核对 节日 id 不确定，所以不核对 festivalId。
+generated_by: tools/enumerate_scenarios.py

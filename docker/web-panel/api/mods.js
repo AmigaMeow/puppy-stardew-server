@@ -171,6 +171,9 @@ function getMods(req, res) {
       const entries = fs.readdirSync(GAME_MODS_DIR, { withFileTypes: true });
       for (const entry of entries) {
         if (!entry.isDirectory()) continue;
+        // SMAPI skips folders whose name starts with "." (e.g. .ServerAutoLoad.disabled parked
+        // by hostguard-setup.sh), so they are not installed mods.
+        if (entry.name.startsWith('.')) continue;
 
         const manifest = readManifest(path.join(GAME_MODS_DIR, entry.name), entry.name);
         if (!manifest) continue;
@@ -333,7 +336,7 @@ function deleteMod(req, res) {
 
   folder = path.basename(folder);
   const preinstalledFolders = getPreinstalledModFolders();
-  if (preinstalledFolders.has(folder)) {
+  if (preinstalledFolders.has(folder) || folder.startsWith('.')) {
     return res.status(403).json({ error: 'Built-in mods cannot be deleted from the web panel' });
   }
 

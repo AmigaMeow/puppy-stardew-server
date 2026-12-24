@@ -1,0 +1,7 @@
+{"ts":"2026-12-16T08:00:00.000Z","tick":1000,"level":"info","type":"state_change","state":"IN_MENU","from":"ACTIVE","to":"IN_MENU","rule":null,"action":null,"fingerprintId":null,"detail":{"menuType":"GameMenu"}}
+{"ts":"2026-12-16T08:00:10.000Z","tick":1010,"level":"warn","type":"state_change","state":"STUCK","from":"IN_MENU","to":"STUCK","rule":null,"action":null,"fingerprintId":"a1b2c3d4e5f6","detail":{}}
+{"ts":"2026-12-16T08:00:10.100Z","tick":1010,"level":"info","type":"fingerprint_new","state":"STUCK","from":null,"to":null,"rule":null,"action":null,"fingerprintId":"a1b2c3d4e5f6","detail":{}}
+{"ts":"2026-12-16T08:00:11.000Z","tick":1011,"level":"warn","type":"recovery_start","state":"RECOVERING","from":null,"to":null,"rule":null,"action":"close_menu","fingerprintId":"a1b2c3d4e5f6","detail":{"level":"L1"}}
+{"ts":"2026-12-16T08:00:11.000Z","tick":1011,"level":"warn","type":"state_change","state":"RECOVERING","from":"STUCK","to":"RECOVERING","rule":null,"action":null,"fingerprintId":"a1b2c3d4e5f6","detail":{}}
+{"ts":"2026-12-16T08:00:14.000Z","tick":1014,"level":"info","type":"recovery_end","state":"ACTIVE","from":null,"to":null,"rule":null,"action":null,"fingerprintId":"a1b2c3d4e5f6","detail":{"level":"L1","ok":true}}
+{"ts":"2026-12-16T08:00:14.000Z","tick":1014,"level":"info","type":"state_change","state":"ACTIVE","from":"RECOVERING","to":"ACTIVE","rule":null,"action":null,"fingerprintId":null,"detail":{}}

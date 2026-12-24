@@ -1,0 +1,14 @@
+schemaVersion: 1
+id: ip_join_listen
+title: UDP 24642 在监听（IP 直连的前提）
+category: network
+tier: T1
+markers: [smoke]
+fixture: current
+actions:
+- {action: check_udp_listen, port: 24642}
+expect:
+  final_state: [ACTIVE, IDLE_PAUSED]
+timeout_seconds: 60
+confidence: high
+notes: 同时查 /proc/net/udp 和 /proc/net/udp6（游戏可能只绑在 IPv6 双栈上）。用 local 传输时读的是宿主机的 /proc，和容器的网络不一定一样，以 docker 传输为准。

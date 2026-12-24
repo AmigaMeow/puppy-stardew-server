@@ -1,0 +1,42 @@
+schemaVersion: 1
+id: festival_midway_disconnect
+title: 节日中途所有客户端断线，房主结束节日，客户端还能重新加入
+category: festival
+tier: T2
+markers: [slow]
+fixture: day_before_spring13
+actions:
+- action: bot
+  do: join
+  args: {count: 1}
+- {action: wait_online, count: 1, timeout_seconds: 120}
+- action: bot
+  do: sleep
+  args: {bot: 0}
+- {action: advance_day}
+- action: console
+  name: world_settime
+  args: ['0900']
+- action: bot
+  do: enter_festival
+  args: {bot: 0}
+- {action: wait_event, type: festival_start, timeout_seconds: 180}
+- {action: bot, do: disconnect}
+- {action: wait_online, count: 0, timeout_seconds: 60}
+- {action: wait_event, type: festival_end, timeout_seconds: 600, since: scenario}
+- {action: wait_state, states: [ACTIVE, IDLE_PAUSED], timeout_seconds: 300}
+- action: bot
+  do: join
+  args: {count: 1}
+- {action: wait_online, count: 1, timeout_seconds: 120}
+- {action: bot, do: leave}
+- {action: wait_online, count: 0, timeout_seconds: 60}
+expect:
+  required_events: [festival_start, festival_end]
+  max_stuck_seconds: 120
+  final_online_count: 0
+  final_state: [ACTIVE, IDLE_PAUSED]
+  forbidden_events: [safe_mode_enter, restart_requested]
+timeout_seconds: 2400
+confidence: medium
+notes: 断线的玩家在事件里不会马上从 otherFarmers 移走；在线人数必须去掉正在断开的玩家，否则房主会一直等。

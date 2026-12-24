@@ -85,6 +85,13 @@ test_syntax_validation() {
         "$DOCKER_SCRIPTS/auto-handle-readycheck.sh"
         "$DOCKER_SCRIPTS/auto-reconnect-server.sh"
         "$DOCKER_SCRIPTS/auto-enable-server.sh"
+        "$DOCKER_SCRIPTS/hostguard-setup.sh"
+        "$DOCKER_SCRIPTS/game-version-check.sh"
+        "$DOCKER_SCRIPTS/run-as-steam.sh"
+        "$DOCKER_SCRIPTS/game-snapshot.sh"
+        "$DOCKER_SCRIPTS/game-update.sh"
+        "$DOCKER_SCRIPTS/pre-game-start.sh"
+        "$SCRIPT_DIR/src/HostGuard/build.sh"
     )
 
     for script in "${scripts[@]}"; do
@@ -829,21 +836,20 @@ EOF
         fail "get_event_counts should return '3 2 1' (got: $result)"
     fi
 
-    # 6h. get_uptime_seconds returns 0 when no game running
-    result=$(bash -c '
-        get_uptime_seconds() {
-            local pid=$(pgrep -f StardewModdingAPI 2>/dev/null | head -1)
-            if [ -n "$pid" ] && [ -d "/proc/$pid" ]; then
-                local start_time=$(stat -c %Y "/proc/$pid" 2>/dev/null)
-                if [ -n "$start_time" ]; then
-                    echo $(($(date +%s) - start_time))
-                    return
-                fi
-            fi
-            echo "0"
-        }
-        get_uptime_seconds
-    ')
+    # 6h. get_uptime_seconds returns 0 when no game running.
+    # The real function from status-reporter.sh, run from a script file: with `bash -c '<code>'`
+    # the shell's own command line contains StardewModdingAPI, so `pgrep -f` found the test itself.
+    # 用脚本文件运行 status-reporter.sh 里的原函数：用 bash -c 时，命令行里就有 StardewModdingAPI，
+    # pgrep -f 会找到测试自己。
+    {
+        sed -n '/^get_uptime_seconds() {/,/^}/p' "$DOCKER_SCRIPTS/status-reporter.sh"
+        echo 'get_uptime_seconds'
+    } > "$td/uptime-check.sh"
+    if grep -q 'pgrep -f StardewModdingAPI' "$td/uptime-check.sh"; then
+        result=$(bash "$td/uptime-check.sh")
+    else
+        result="function not found in status-reporter.sh"
+    fi
     if [ "$result" = "0" ]; then
         pass "get_uptime_seconds returns 0 when no game process found"
     else
@@ -1275,6 +1281,180 @@ test_auto_backup() {
 # =============================================================================
 # Run all tests
 # =============================================================================
+
+# =============================================================================
+# HOSTGUARD-SETUP.SH – install, ServerAutoLoad parking, AOS festival switch
+# =============================================================================
+make_hostguard_fixture() {
+    # $1 = root, $2 = "dll" to include HostGuard.dll in the image copy
+    local root="$1"
+    mkdir -p "$root/pre/HostGuard" "$root/mods/ServerAutoLoad" "$root/mods/AlwaysOnServer"
+    echo '{"UniqueID":"puppystardew.HostGuard"}' > "$root/pre/HostGuard/manifest.json"
+    echo '{"AutoLoad":true}' > "$root/pre/HostGuard/config.json"
+    [ "$2" = "dll" ] && echo "fake" > "$root/pre/HostGuard/HostGuard.dll"
+    echo '{}' > "$root/mods/ServerAutoLoad/manifest.json"
+    printf '{\n  "festivalsOn": true,\n  "petname": "Perkele"\n}\n' > "$root/mods/AlwaysOnServer/config.json"
+}
+
+run_hostguard_setup() {
+    # $1 = root, rest = env assignments
+    local root="$1"; shift
+    env PREINSTALLED_MODS_DIR="$root/pre" GAME_MODS_DIR="$root/mods" "$@" \
+        bash "$DOCKER_SCRIPTS/hostguard-setup.sh" >/dev/null 2>&1
+}
+
+test_hostguard_setup() {
+    section "HostGuard setup (hostguard-setup.sh)"
+
+    if ! command -v node >/dev/null 2>&1; then
+        echo -e "  ${YELLOW}SKIP${NC}: node not installed"
+        return
+    fi
+
+    # Keep the mod-stack backup and history inside the temp dir (never touch /home/steam here)
+    local -x HG_SAVES_DIR="$TMPDIR_ROOT/hg-no-saves"
+    local -x MODSTACK_BACKUP_DIR="$TMPDIR_ROOT/hg-modstack-backups"
+    local -x MODSTACK_HISTORY="$TMPDIR_ROOT/hg-modstack-history.log"
+
+    local r="$TMPDIR_ROOT/hg1"
+    make_hostguard_fixture "$r" dll
+    run_hostguard_setup "$r"
+
+    [ -f "$r/mods/HostGuard/HostGuard.dll" ] && pass "HostGuard.dll installed" || fail "HostGuard.dll installed"
+    [ -f "$r/mods/HostGuard/config.json" ] && pass "default config copied" || fail "default config copied"
+    [ ! -d "$r/mods/ServerAutoLoad" ] && [ -d "$r/mods/.ServerAutoLoad.disabled" ] \
+        && pass "ServerAutoLoad parked when HostGuard auto-load is on" \
+        || fail "ServerAutoLoad parked when HostGuard auto-load is on"
+    node -e 'process.exit(require(process.argv[1]).festivalsOn===false?0:1)' "$r/mods/AlwaysOnServer/config.json" \
+        && pass "AOS festivalsOn set to false" || fail "AOS festivalsOn set to false"
+    grep -q '"petname": "Perkele"' "$r/mods/AlwaysOnServer/config.json" \
+        && pass "other AOS settings kept" || fail "other AOS settings kept"
+
+    # User config survives an update
+    echo '{"AutoLoad":false}' > "$r/mods/HostGuard/config.json"
+    run_hostguard_setup "$r"
+    grep -q '"AutoLoad":false' "$r/mods/HostGuard/config.json" \
+        && pass "user config.json not overwritten" || fail "user config.json not overwritten"
+
+    # Turning the switches off restores the old mods
+    run_hostguard_setup "$r" HOSTGUARD_AUTOLOAD=false HOSTGUARD_FESTIVALS=false
+    [ -d "$r/mods/ServerAutoLoad" ] && pass "ServerAutoLoad restored when auto-load is off" \
+        || fail "ServerAutoLoad restored when auto-load is off"
+    node -e 'process.exit(require(process.argv[1]).festivalsOn===true?0:1)' "$r/mods/AlwaysOnServer/config.json" \
+        && pass "AOS festivalsOn restored" || fail "AOS festivalsOn restored"
+
+    # A user's own festivalsOn=false is left alone, both while HostGuard festivals are on
+    # (no marker written) and after they are turned off again
+    local r2="$TMPDIR_ROOT/hg2"
+    make_hostguard_fixture "$r2" dll
+    printf '{ "festivalsOn": false }\n' > "$r2/mods/AlwaysOnServer/config.json"
+    run_hostguard_setup "$r2"
+    [ ! -f "$r2/mods/AlwaysOnServer/.festivals-off-by-hostguard" ] \
+        && pass "user's own festivalsOn=false: no marker written" \
+        || fail "user's own festivalsOn=false: no marker written"
+    run_hostguard_setup "$r2" HOSTGUARD_FESTIVALS=false
+    node -e 'process.exit(require(process.argv[1]).festivalsOn===false?0:1)' "$r2/mods/AlwaysOnServer/config.json" \
+        && pass "user's own festivalsOn=false kept after HostGuard festivals turned off" \
+        || fail "user's own festivalsOn=false kept after HostGuard festivals turned off"
+
+    # No DLL anywhere: nothing changes, dll-less folder moved aside
+    local r3="$TMPDIR_ROOT/hg3"
+    make_hostguard_fixture "$r3" nodll
+    mkdir -p "$r3/mods/HostGuard" && cp "$r3/pre/HostGuard/manifest.json" "$r3/mods/HostGuard/"
+    run_hostguard_setup "$r3"
+    [ -d "$r3/mods/ServerAutoLoad" ] && pass "no DLL: ServerAutoLoad untouched" || fail "no DLL: ServerAutoLoad untouched"
+    node -e 'process.exit(require(process.argv[1]).festivalsOn===true?0:1)' "$r3/mods/AlwaysOnServer/config.json" \
+        && pass "no DLL: AOS festivals untouched" || fail "no DLL: AOS festivals untouched"
+    [ ! -d "$r3/mods/HostGuard" ] && [ -f "$r3/mods/.HostGuard.no-dll/manifest.json" ] \
+        && pass "no DLL: incomplete HostGuard folder moved to .HostGuard.no-dll" \
+        || fail "no DLL: incomplete HostGuard folder moved to .HostGuard.no-dll"
+
+    # DLL already in Mods/HostGuard but not in the image: still counts as active
+    local r4="$TMPDIR_ROOT/hg4"
+    make_hostguard_fixture "$r4" nodll
+    mkdir -p "$r4/mods/HostGuard" && echo "fake" > "$r4/mods/HostGuard/HostGuard.dll"
+    run_hostguard_setup "$r4"
+    [ -f "$r4/mods/HostGuard/HostGuard.dll" ] && [ -d "$r4/mods/.ServerAutoLoad.disabled" ] \
+        && pass "DLL only in Mods/: HostGuard active, ServerAutoLoad parked" \
+        || fail "DLL only in Mods/: HostGuard active, ServerAutoLoad parked"
+
+    # Switch off in config.json with no env var: script follows config.json like the mod does
+    local r5="$TMPDIR_ROOT/hg5"
+    make_hostguard_fixture "$r5" dll
+    mkdir -p "$r5/mods/HostGuard"
+    echo '{"AutoLoad": false, "Festivals": false}' > "$r5/mods/HostGuard/config.json"
+    run_hostguard_setup "$r5"
+    [ -d "$r5/mods/ServerAutoLoad" ] && pass "config.json AutoLoad=false: ServerAutoLoad kept" \
+        || fail "config.json AutoLoad=false: ServerAutoLoad kept"
+    node -e 'process.exit(require(process.argv[1]).festivalsOn===true?0:1)' "$r5/mods/AlwaysOnServer/config.json" \
+        && pass "config.json Festivals=false: AOS festivals kept" || fail "config.json Festivals=false: AOS festivals kept"
+    # ...and an env var overrides config.json
+    run_hostguard_setup "$r5" HOSTGUARD_AUTOLOAD=true
+    [ -d "$r5/mods/.ServerAutoLoad.disabled" ] && pass "env HOSTGUARD_AUTOLOAD=true overrides config.json" \
+        || fail "env HOSTGUARD_AUTOLOAD=true overrides config.json"
+
+    # Invalid AOS config.json: no crash, no marker, file untouched
+    local r6="$TMPDIR_ROOT/hg6"
+    make_hostguard_fixture "$r6" dll
+    echo '{ not json' > "$r6/mods/AlwaysOnServer/config.json"
+    local out6
+    out6="$(env PREINSTALLED_MODS_DIR="$r6/pre" GAME_MODS_DIR="$r6/mods" bash "$DOCKER_SCRIPTS/hostguard-setup.sh" 2>&1)"
+    [ ! -f "$r6/mods/AlwaysOnServer/.festivals-off-by-hostguard" ] && grep -q '{ not json' "$r6/mods/AlwaysOnServer/config.json" \
+        && echo "$out6" | grep -q "读写失败" \
+        && pass "invalid AOS config.json: warned, left untouched" || fail "invalid AOS config.json: warned, left untouched"
+
+    # Sourced like entrypoint.sh does: must not exit the caller and must export HOSTGUARD_ACTIVE
+    local r7="$TMPDIR_ROOT/hg7"
+    make_hostguard_fixture "$r7" dll
+    local active7
+    active7="$(PREINSTALLED_MODS_DIR="$r7/pre" GAME_MODS_DIR="$r7/mods" bash -c '. "$1" >/dev/null 2>&1; echo "alive:$HOSTGUARD_ACTIVE"' _ "$DOCKER_SCRIPTS/hostguard-setup.sh")"
+    [ "$active7" = "alive:true" ] && pass "sourced: caller keeps running, HOSTGUARD_ACTIVE=true" \
+        || fail "sourced: caller keeps running, HOSTGUARD_ACTIVE=true (got $active7)"
+}
+
+# =============================================================================
+# GAME-VERSION-CHECK.SH – build id record and GAME_BUILD_PIN
+# =============================================================================
+test_game_version_check() {
+    section "Game version check (game-version-check.sh)"
+
+    local g="$TMPDIR_ROOT/game"
+    mkdir -p "$g/steamapps"
+    printf '"AppState"\n{\n\t"appid"\t\t"413150"\n\t"buildid"\t\t"24356"\n}\n' > "$g/steamapps/appmanifest_413150.acf"
+    local rec="$TMPDIR_ROOT/game-build.txt"
+
+    GAME_DIR="$g" GAME_BUILD_RECORD="$rec" bash "$DOCKER_SCRIPTS/game-version-check.sh" >/dev/null 2>&1 \
+        && pass "no pin: exits 0" || fail "no pin: exits 0"
+    [ "$(cat "$rec" 2>/dev/null)" = "24356" ] && pass "build id recorded" || fail "build id recorded"
+
+    GAME_DIR="$g" GAME_BUILD_RECORD="$rec" GAME_BUILD_PIN=24356 GAME_BUILD_STRICT=true \
+        bash "$DOCKER_SCRIPTS/game-version-check.sh" >/dev/null 2>&1 \
+        && pass "matching pin: exits 0" || fail "matching pin: exits 0"
+
+    # Changed on purpose (version lock): the default on a mismatch is VERSION_LOCK_ACTION=
+    # disable-hostguard, exit code 2 (the game starts without HostGuard); warn keeps exit 0.
+    local rc_def=0
+    GAME_DIR="$g" GAME_BUILD_RECORD="$rec" GAME_BUILD_PIN=99999 \
+        bash "$DOCKER_SCRIPTS/game-version-check.sh" >/dev/null 2>&1 || rc_def=$?
+    [ "$rc_def" -eq 2 ] && pass "mismatch without strict: exits 2 (HostGuard off this start)" \
+        || fail "mismatch without strict: exits 2 (HostGuard off this start) (got $rc_def)"
+    GAME_DIR="$g" GAME_BUILD_RECORD="$rec" GAME_BUILD_PIN=99999 VERSION_LOCK_ACTION=warn \
+        bash "$DOCKER_SCRIPTS/game-version-check.sh" >/dev/null 2>&1 \
+        && pass "mismatch with VERSION_LOCK_ACTION=warn: warns, exits 0" \
+        || fail "mismatch with VERSION_LOCK_ACTION=warn: warns, exits 0"
+
+    if GAME_DIR="$g" GAME_BUILD_RECORD="$rec" GAME_BUILD_PIN=99999 GAME_BUILD_STRICT=true \
+        bash "$DOCKER_SCRIPTS/game-version-check.sh" >/dev/null 2>&1; then
+        fail "mismatch with strict: exits 1"
+    else
+        pass "mismatch with strict: exits 1"
+    fi
+
+    GAME_DIR="$TMPDIR_ROOT/nogame" GAME_BUILD_RECORD="$rec" GAME_BUILD_PIN=1 GAME_BUILD_STRICT=true \
+        bash "$DOCKER_SCRIPTS/game-version-check.sh" >/dev/null 2>&1 \
+        && pass "missing manifest: exits 0" || fail "missing manifest: exits 0"
+}
+
 main() {
     echo -e "${CYAN}╔═══════════════════════════════════════════════════════════════════╗${NC}"
     echo -e "${CYAN}║  Puppy Stardew Server – New Features Test Suite                  ║${NC}"
@@ -1294,6 +1474,8 @@ main() {
     test_entrypoint
     test_event_handler
     test_auto_backup
+    test_hostguard_setup
+    test_game_version_check
 
     # ---- Summary ------------------------------------------------------------
     echo ""

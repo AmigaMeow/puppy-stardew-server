@@ -202,6 +202,8 @@ docker exec puppy-stardew cat /home/steam/stardewvalley/Mods/AutoHideHost/manife
 
 ### 发布命令
 
+> **注意（HostGuard 分支）**：下面是上游往 Docker Hub 发布 `truemanlive/puppy-stardew-server` 的步骤。Docker Hub 上已发布的镜像**不包含**本分支的改动（HostGuard 模组、Supervisor、`/usr/local/lib/puppy-stardew/` 里的 root 脚本等），除非用本目录的代码重新构建再推送。本分支的 `docker-compose.yml` 不用这个镜像，而是在本地构建 `puppy-stardew-server:local`（`docker compose up -d --build`，或 `./update.sh`）。
+
 ```bash
 VERSION="1.0.36"
 

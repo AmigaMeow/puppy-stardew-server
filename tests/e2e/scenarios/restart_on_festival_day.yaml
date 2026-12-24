@@ -1,0 +1,26 @@
+schemaVersion: 1
+id: restart_on_festival_day
+title: 节日当天重启，重新加载后节日数据正常
+category: restart
+tier: T1
+markers: [destructive, slow]
+fixture: day_before_spring13
+preconditions: [restart_budget]
+actions:
+- {action: advance_day}
+- {action: wait_state, states: [ACTIVE, IDLE_PAUSED], timeout_seconds: 120}
+- action: hostguard_command
+  type: force_level
+  args: {level: L5}
+- {action: wait_restart, timeout_seconds: 900}
+- {action: sleep, seconds: 15}
+expect:
+  pid_changed: true
+  final_date: {season: spring, day: 13}
+  seen_snapshot:
+  - {isFestivalDay: true, festivalId: spring13}
+  final_state: [ACTIVE, IDLE_PAUSED]
+  forbidden_events: [safe_mode_enter]
+timeout_seconds: 1500
+confidence: medium
+notes: 重启后从存档加载的是节日当天早上；最后一个状态应该还是春 13 日。

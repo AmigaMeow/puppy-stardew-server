@@ -1,0 +1,118 @@
+# =============================================================================
+# Relay add-on for Puppy Stardew Server (spec section 11, M6)
+# 小狗星谷服务器中继附加文件（规格 §11 / M6）
+#
+# Use it together with the main file, in the same project:
+# 和主文件一起用（同一个 compose 项目）：
+#
+#   docker compose -f docker-compose.yml -f docker-compose.relay.yml --profile relay-frp up -d
+#
+# "--profile relay" is accepted as a short alias of "--profile relay-frp".
+# "--profile relay" 是 "--profile relay-frp" 的简写，两个都可以。
+#
+# Without one of these profiles nothing in this file starts, so the default
+# deployment ("direct") is unchanged.
+# 不加上面的 profile 时本文件里的服务不会启动，默认的直连部署（direct）不受影响。
+#
+# relay-wg and overlay are postponed (documentation only), see
+# docs/hostguard/networking.md.
+# relay-wg 和 overlay 暂缓实现，只有文档，见 docs/hostguard/networking.md。
+#
+# Requires Docker Compose v2.17 or newer (depends_on "restart: true").
+# 需要 Docker Compose v2.17 或更新版本（用到 depends_on 的 restart: true）。
+# =============================================================================
+
+services:
+  frpc:
+    # Pinned: tag AND multi-arch index digest, read from Docker Hub on
+    # 2026-12-16 (tag v0.72.1, last_updated 2026-12-11).
+    # 钉死版本：标签 + 多架构镜像摘要（2026-12-16 从 Docker Hub 读取）。
+    image: fatedier/frpc:v0.72.1@sha256:3029c5c8e8bed962eecedcda1d31b42b2be09c056ca33178c2b0c91155d2b3b6
+    container_name: puppy-frpc
+    profiles: ["relay-frp", "relay"]
+    restart: unless-stopped
+
+    # Default: share the game container's network namespace, so the game is
+    # at 127.0.0.1:24642/udp and nothing extra is published on the host.
+    # When the game container restarts, Docker gives it a new namespace; the
+    # watchdog in frpc-entrypoint.sh (FRPC_NETNS_WATCHDOG) then restarts frpc
+    # so it joins the new one. When the game container is RECREATED outside
+    # this file (for example the panel's "recreate container" button), frpc
+    # cannot follow: run the "up -d" command above again, or use
+    # FRPC_NETWORK_MODE=host on Linux. See docs/hostguard/networking.md.
+    # 默认：和游戏容器共用网络，游戏在 127.0.0.1:24642/udp。游戏容器重启后由
+    # 看门狗让 frpc 重启跟上；游戏容器被“重建”（例如面板的重建按钮）后 frpc
+    # 跟不上，需要再执行一次上面的 up -d，或在 Linux 上改用 FRPC_NETWORK_MODE=host。
+    network_mode: "${FRPC_NETWORK_MODE:-service:stardew-server}"
+
+    depends_on:
+      stardew-server:
+        condition: service_started
+        # Compose restarts frpc when it restarts/recreates stardew-server
+        # (only for operations done through compose with BOTH -f files).
+        # 只对“用两个 -f 文件执行的 compose 操作”有效。
+        restart: true
+
+    # The official image's ENTRYPOINT is /usr/bin/frpc. We run our checker
+    # first; it execs frpc. 官方镜像入口是 /usr/bin/frpc，这里先跑检查脚本。
+    entrypoint: ["/bin/sh", "/usr/local/bin/puppy-frpc-entrypoint.sh"]
+
+    environment:
+      # Required: VPS public IP or domain (IPv6 without brackets also works).
+      # 必填：VPS 公网 IP 或域名（IPv6 地址可以带或不带方括号）。
+      - FRP_SERVER_ADDR=${FRP_SERVER_ADDR:-}
+      # frps control port (TCP). frps 控制端口（TCP）。
+      - FRP_SERVER_PORT=${FRP_SERVER_PORT:-7000}
+      # Where frpc sends game traffic. 127.0.0.1 works for both network modes.
+      # frpc 把游戏流量发到哪里；两种网络模式都用 127.0.0.1。
+      - FRPC_LOCAL_IP=${FRPC_LOCAL_IP:-127.0.0.1}
+      # Passed in so the entrypoint knows whether the watchdog applies.
+      # 传进容器，让启动脚本判断看门狗是否适用。
+      - FRPC_NETWORK_MODE=${FRPC_NETWORK_MODE:-service:stardew-server}
+      # Seconds without a UDP 24642 socket before frpc restarts itself;
+      # 0 = off. Only used with service:/container: network modes.
+      # 连续多少秒看不到 UDP 24642 就重启 frpc，0 = 关闭；只在共用网络模式下生效。
+      - FRPC_NETNS_WATCHDOG=${FRPC_NETNS_WATCHDOG:-120}
+      - TZ=${TZ:-UTC}
+
+    # The token is a Docker secret (mounted at /run/secrets/frp_token),
+    # never an environment variable, never in the image, never logged.
+    # 令牌用 Docker secret 注入（/run/secrets/frp_token），不进环境变量、不进镜像、不进日志。
+    secrets:
+      - frp_token
+
+    volumes:
+      # frp renders this template itself (Go template, .Envs.*). Mounted with a
+      # .toml name so frp detects the format from the extension.
+      # frp 自己渲染这个模板；挂载成 .toml 文件名，让 frp 按扩展名识别格式。
+      - ./docker/relay/frpc.toml.tpl:/etc/frp/frpc.toml:ro
+      - ./docker/relay/frpc-entrypoint.sh:/usr/local/bin/puppy-frpc-entrypoint.sh:ro
+
+    # Least privilege: no capabilities at all. (DAC_READ_SEARCH is NOT added: with Docker's
+    # default seccomp profile it also allows open_by_handle_at, a known way to read host files.)
+    # The token file can still be read: set-token.sh writes it with mode 644 inside a folder
+    # with mode 700, so it is readable in the container but not by other users on the host.
+    # 最小权限：不保留任何 capability。不加 DAC_READ_SEARCH（在 Docker 默认的 seccomp 下它还允许
+    # open_by_handle_at，可以用来读宿主机上的文件）。set-token.sh 把令牌写成 644、放在权限 700 的
+    # 目录里：容器里能读，宿主机上的其他用户进不了这个目录。
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+    stop_grace_period: 20s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+secrets:
+  frp_token:
+    # Default lives under data/, which .gitignore already excludes.
+    # Create it with: ./docker/relay/set-token.sh   (reads the token from stdin;
+    # file mode 644 in a mode-700 folder, see above)
+    # 默认放在 data/ 下（.gitignore 已排除 data/，不会误提交）。
+    # 用 ./docker/relay/set-token.sh 写入（从标准输入读令牌；文件 644，所在目录 700，见上）。
+    file: ${FRP_TOKEN_FILE:-./data/relay/frp_token}

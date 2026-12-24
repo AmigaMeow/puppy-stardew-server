@@ -1,0 +1,22 @@
+schemaVersion: 1
+id: ip_join_bot
+title: 测试客户端用 IP 加入，离开后在线列表马上不算它
+category: network
+tier: T2
+markers: []
+fixture: current
+actions:
+- action: bot
+  do: join
+  args: {count: 1, mode: ip}
+- {action: wait_online, count: 1, timeout_seconds: 120}
+- {action: sleep, seconds: 20}
+- {action: bot, do: leave}
+- {action: wait_online, count: 0, timeout_seconds: 60}
+expect:
+  final_online_count: 0
+  final_state: [ACTIVE, IDLE_PAUSED]
+  max_stuck_seconds: 30
+timeout_seconds: 400
+confidence: high
+notes: 在线列表必须去掉正在断开的玩家，否则房主会一直以为有人。

@@ -21,13 +21,14 @@ METRICS_FILE="/home/steam/.local/share/puppy-stardew/metrics.prom"
 SMAPI_LOG="/home/steam/.config/StardewValley/ErrorLogs/SMAPI-latest.txt"
 METRICS_PORT=${METRICS_PORT:-9090}
 UPDATE_INTERVAL=15
+# HostGuard Supervisor metrics (written every 15s by the Supervisor, see docs/hostguard/architecture.md).
+# Appended to the /metrics body when present and fresh. Supervisor 的指标文件，存在且未过期时拼在后面。
+SUPERVISOR_METRICS_FILE="${SUPERVISOR_METRICS_FILE:-/home/steam/.local/share/puppy-stardew/metrics-supervisor.prom}"
+SUPERVISOR_METRICS_MAX_AGE="${SUPERVISOR_METRICS_MAX_AGE:-120}"
 
 GREEN='\033[0;32m'
 NC='\033[0m'
 log() { echo -e "${GREEN}[Status-Reporter]${NC} $1"; }
-
-mkdir -p "$(dirname "$STATUS_FILE")"
-mkdir -p "$(dirname "$METRICS_FILE")"
 
 # =============================================
 # Metric collection functions
@@ -226,6 +227,37 @@ EOJSON
 }
 
 # =============================================
+# build_metrics_body <metrics file> <supervisor metrics file> [max age seconds]
+# Prints the original metrics, then the Supervisor's metrics when that file exists and was
+# written within the last <max age> seconds (a stale file from a dead Supervisor or an earlier
+# container run is skipped with a comment line).
+# 输出原有指标；Supervisor 指标文件存在且没过期时拼在后面，过期的跳过并写一行注释。
+# =============================================
+build_metrics_body() {
+    local main="$1" sup="$2" max_age="${3:-$SUPERVISOR_METRICS_MAX_AGE}"
+    case "$max_age" in ''|*[!0-9]*) max_age=120 ;; esac
+
+    if [ -f "$main" ]; then
+        cat "$main" 2>/dev/null
+    else
+        echo "# No metrics available yet"
+    fi
+
+    [ -n "$sup" ] && [ -f "$sup" ] || return 0
+    local mtime now age
+    mtime=$(stat -c %Y "$sup" 2>/dev/null || echo 0)
+    now=$(date +%s)
+    age=$((now - mtime))
+    echo ""
+    if [ "$age" -le "$max_age" ]; then
+        echo "# HostGuard Supervisor metrics"
+        cat "$sup" 2>/dev/null
+    else
+        echo "# HostGuard Supervisor metrics skipped: file is ${age}s old (Supervisor not running?)"
+    fi
+}
+
+# =============================================
 # HTTP server using bash + nc (netcat)
 # Serves /metrics endpoint on METRICS_PORT
 # =============================================
@@ -249,15 +281,14 @@ serve_metrics() {
             continue
         fi
 
-        # Read metrics file content
-        local body=""
-        if [ -f "$METRICS_FILE" ]; then
-            body=$(cat "$METRICS_FILE" 2>/dev/null)
-        else
-            body="# No metrics available yet"
-        fi
+        # Read metrics file content (+ Supervisor metrics when present)
+        local body
+        body=$(build_metrics_body "$METRICS_FILE" "$SUPERVISOR_METRICS_FILE")
 
-        local content_length=${#body}
+        # Content-Length is in bytes, not characters. The body is sent with a final newline
+        # (the Prometheus text format requires the last line to end with one).
+        local content_length
+        content_length=$(printf '%s\n' "$body" | wc -c | tr -d '[:space:]')
 
         # Serve one request via nc (netcat-openbsd)
         # netcat-openbsd: -l PORT (no -p flag with -l)
@@ -269,7 +300,7 @@ serve_metrics() {
             echo -e "Content-Length: ${content_length}\r"
             echo -e "Connection: close\r"
             echo -e "\r"
-            echo -n "$body"
+            printf '%s\n' "$body"
         } | nc -l "$METRICS_PORT" -q 1 -w 5 >/dev/null 2>&1
 
         # A successful serve blocks (scrape or -w 5 timeout). If nc exited
@@ -284,22 +315,33 @@ serve_metrics() {
 # =============================================
 # Main
 # =============================================
-log "Status reporter starting..."
-log "状态报告器启动..."
-log "  Metrics port: $METRICS_PORT"
-log "  Update interval: ${UPDATE_INTERVAL}s"
-log "  Status file: $STATUS_FILE"
+status_reporter_main() {
+    mkdir -p "$(dirname "$STATUS_FILE")"
+    mkdir -p "$(dirname "$METRICS_FILE")"
 
-# Wait for game to start
-sleep 30
+    log "Status reporter starting..."
+    log "状态报告器启动..."
+    log "  Metrics port: $METRICS_PORT"
+    log "  Update interval: ${UPDATE_INTERVAL}s"
+    log "  Status file: $STATUS_FILE"
+    log "  Supervisor metrics (appended when present): $SUPERVISOR_METRICS_FILE"
 
-# Start HTTP server in background
-serve_metrics &
-SERVE_PID=$!
-log "✓ HTTP metrics server started (PID: $SERVE_PID)"
+    # Wait for game to start
+    sleep 30
 
-# Metrics collection loop
-while true; do
-    update_metrics
-    sleep $UPDATE_INTERVAL
-done
+    # Start HTTP server in background
+    serve_metrics &
+    SERVE_PID=$!
+    log "✓ HTTP metrics server started (PID: $SERVE_PID)"
+
+    # Metrics collection loop
+    while true; do
+        update_metrics
+        sleep $UPDATE_INTERVAL
+    done
+}
+
+# Run only when executed; sourcing (tests) just defines the functions.
+if [ "${BASH_SOURCE[0]}" = "$0" ]; then
+    status_reporter_main
+fi

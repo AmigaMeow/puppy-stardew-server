@@ -150,18 +150,44 @@ check_docker() {
 }
 
 download_files() {
-    print_step "步骤 2: 下载配置文件..."
+    print_step "步骤 2: 下载仓库与构建文件..."
 
-    if [ ! -d "puppy-stardew-server" ]; then
-        print_info "克隆仓库..."
-        if git clone https://github.com/AmigaMeow/puppy-stardew-server.git; then
-            print_success "仓库已克隆！"
+    if [ -f "docker-compose.yml" ] && [ -f ".env.example" ] && [ -d "docker" ]; then
+        print_success "已在仓库目录中，跳过下载！"
+        return
+    fi
+
+    if [ ! -d "puppy-stardew-server/docker" ]; then
+        if command -v git &> /dev/null; then
+            print_info "克隆仓库..."
+            if git clone https://github.com/AmigaMeow/puppy-stardew-server.git; then
+                print_success "仓库已克隆！"
+            else
+                print_error "克隆失败！请检查网络连接。"
+                exit 1
+            fi
+        elif command -v tar &> /dev/null && (command -v curl &> /dev/null || command -v wget &> /dev/null); then
+            print_info "未检测到 git，改为下载仓库压缩包..."
+            mkdir -p puppy-stardew-server
+            ARCHIVE_URL="https://github.com/AmigaMeow/puppy-stardew-server/archive/refs/heads/main.tar.gz"
+            if command -v curl &> /dev/null; then
+                if ! curl -fsSL "$ARCHIVE_URL" | tar -xz --strip-components=1 -C puppy-stardew-server; then
+                    print_error "下载压缩包失败！请检查网络连接。"
+                    exit 1
+                fi
+            else
+                if ! wget -qO- "$ARCHIVE_URL" | tar -xz --strip-components=1 -C puppy-stardew-server; then
+                    print_error "下载压缩包失败！请检查网络连接。"
+                    exit 1
+                fi
+            fi
+            print_success "仓库压缩包已下载并解压！"
         else
-            print_error "克隆失败！请检查网络连接。"
+            print_error "请先安装 git（或 curl/wget + tar）后再运行此脚本。"
             exit 1
         fi
     else
-        print_info "目录已存在，跳过克隆"
+        print_info "目录已存在，跳过下载"
     fi
 
     cd puppy-stardew-server || exit 1
@@ -282,23 +308,15 @@ start_server() {
     print_step "步骤 5: 启动服务器..."
     echo ""
 
-    print_info "拉取 Docker 镜像（可能需要几分钟）..."
-    echo ""
-    # 显示拉取进度
-    if $COMPOSE_CMD pull; then
-        print_success "镜像拉取完成！"
-    else
-        print_warning "拉取镜像时出现错误，尝试启动..."
-    fi
-
-    echo ""
-    print_info "启动服务器..."
-    if $COMPOSE_CMD up -d; then
+    # 本项目的镜像是用本目录的代码构建的（docker-compose.yml：build: ./docker，
+    # image: puppy-stardew-server:local），不从 Docker Hub 拉取，所以这里构建并启动。
+    print_info "构建镜像并启动服务器（第一次构建要几分钟）..."
+    if $COMPOSE_CMD up -d --build; then
         print_success "服务器已启动！"
     else
-        print_error "启动失败！"
+        print_error "构建或启动失败！"
         echo ""
-        echo "查看日志以了解详情:"
+        echo "查看上面的输出，或者查看日志:"
         echo -e "  ${CYAN}$COMPOSE_CMD logs${NC}"
         exit 1
     fi
