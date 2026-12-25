@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v1.3.0 (December 2026)
+
 ### Added
 - HostGuard, an open-source SMAPI mod adapted from JunimoServer (MIT): loads the save straight into co-op hosting after a restart, runs festivals, skips non-skippable cutscenes and completes weddings on the host. Precompiled `docker/mods/HostGuard/HostGuard.dll` and `HostGuard.Core.dll` (built and live-verified against Stardew Valley 1.6.15 + SMAPI 4.5.2) are now shipped in the repository (`bash src/HostGuard/build.sh` rebuilds from source); parks ServerAutoLoad and turns off Always On Server's festival handling while active. Docs in `docs/hostguard/`, license in `THIRD_PARTY_NOTICES.md`.
 - Game build check at startup (`GAME_BUILD_PIN`, `GAME_BUILD_STRICT`), recorded in `data/logs/game-build.txt`.

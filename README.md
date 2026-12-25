@@ -157,6 +157,15 @@ Save archive upload, default save selection, backup execution, and downloadable 
 
 ## Release Highlights
 
+### v1.3.0 (December 2026)
+
+Major release shipping **HostGuard 1.0.0**, the external **Supervisor**, the Web Panel **"Host Status"** page, self-hosted frp relay support, and automated CI / container image publishing.
+
+- **Precompiled HostGuard 1.0.0 out of the box:** built and live-verified against **Stardew Valley 1.6.15 + SMAPI 4.5.2** (18/18 T1 E2E scenarios passed, including unattended co-op auto-load with UDP 24642 bound, all 8 main festivals, and all 4 Stardew 1.6 passive festivals). Automatically parks `ServerAutoLoad` and `AutoHideHost` (after backing up saves) to prevent dialogue/warp/ready-check conflicts.
+- **Real-game 1.6.15 fixes:** added a short-lived unpause lease so host warps, bed sleep, and empty-server festival exits complete even while Always On Server pauses an empty world; fixed sequential overnight `LevelUpMenu` false retries; hardened `FestivalHandler` 60Hz callbacks and active-festival state guards.
+- **Supervisor & Web Panel "Host Status":** heartbeat and UDP monitoring, bounded restarts with `HALTED` protection, per-day and season-end save backups, Discord / Telegram / webhook alerts, temporary festival/event policies, and `rules.json` validation.
+- **Ops, security & prebuilt GHCR images:** self-hosted frp relay, version locking and `./update.sh` smoke-test rollback, optional `GALLIUM_DRIVER=softpipe`, no-git archive fallback in quick-start scripts, GitHub Actions CI, and public GHCR images (`ghcr.io/amigameow/puppy-stardew-server:latest` & `ghcr.io/amigameow/puppy-stardew-manager:latest`).
+
 ### v1.1.1 (September 2026)
 
 First tagged release of 2026. Focuses on security hardening and reported bug fixes.
@@ -269,6 +278,8 @@ docker compose up -d --build
 # View logs
 docker logs -f puppy-stardew
 ```
+
+> **Tip (Prebuilt GHCR Images):** If you prefer pulling prebuilt images instead of building locally on a small server, public images for every release are published at `ghcr.io/amigameow/puppy-stardew-server:latest` and `ghcr.io/amigameow/puppy-stardew-manager:latest`.
 
 **If Steam Guard is enabled**, you'll need to enter the code:
 

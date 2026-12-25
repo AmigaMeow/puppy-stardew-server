@@ -157,6 +157,15 @@ graph TB
 
 ## 版本更新摘要
 
+### v1.3.0 (2026年12月)
+
+重大版本更新：引入自研开源 **HostGuard 1.0.0** 无人值守房主模组、**Supervisor 监督进程**、**Web 面板“房主状态”页**、自建 frp 中继与全量 CI / 自动镜像发布。
+
+- **预编译 HostGuard 1.0.0 开箱即用**：已针对真实 **Stardew Valley 1.6.15 + SMAPI 4.5.2** 正式编译并通过实机验证（18/18 项 T1 E2E 全绿，涵盖免 VNC 重启自动联机、UDP 24642 监听、全部 8 个主节日与 4 个 1.6 被动节日），启用时自动停用 `ServerAutoLoad` 与 `AutoHideHost` 避免冲突，切换前自动备份存档。
+- **实机修复关键阻塞 Bug**：修复 Always On Server 空服暂停冻结房主回床/节日离场传送、夜间连续 `LevelUpMenu` 误触发恢复、节日 60Hz 异常与状态防误清等问题。
+- **Supervisor 与 Web 面板“房主状态”页**：心跳与 UDP 监控、卡死受限重启与 `HALTED` 保护、按游戏日及季末自动备份、Discord / Telegram / Webhook 告警、临时策略与规则表校验。
+- **运维、安全与镜像发布**：自建 frp 中继、版本锁定与 `./update.sh` 冒烟回滚、可选 `GALLIUM_DRIVER=softpipe`、无 `git` 一键脚本压缩包回退，并新增官方公开 GHCR 预构建镜像（`ghcr.io/amigameow/puppy-stardew-server:latest`）与 GitHub Actions 全量 CI。
+
 ### v1.1.1 (2026年9月)
 
 2026 年的第一个正式版本，重点是安全加固和已报告的 bug 修复。
@@ -240,7 +249,7 @@ curl -sSL https://raw.githack.com/AmigaMeow/puppy-stardew-server/main/quick-star
 **就这么简单！** ☕ 下载游戏文件时去喝杯咖啡（约 1.5GB）。
 
 <details>
-<summary><h3>方式 2：手动部署（国内网络友好）</h3></summary>
+<summary><h3>方式 2：手动部署（使用官方 GHCR 预构建镜像，免本地构建）</h3></summary>
 
 #### 前置要求
 
@@ -251,34 +260,38 @@ curl -sSL https://raw.githack.com/AmigaMeow/puppy-stardew-server/main/quick-star
 - 最低 2GB 内存，推荐 4GB
 - 2GB 可用磁盘空间
 
-#### 步骤 1：创建工作目录和配置文件（无需访问 GitHub）
+#### 步骤 1：创建工作目录和配置文件
 
-> **注意**：下面这种做法用的是上游在 Docker Hub 上的预构建镜像 `truemanlive/puppy-stardew-server`，**里面没有本分支的 HostGuard 模组、Supervisor 和加固过的启动脚本**。要用这些功能，请获取本仓库的代码，用仓库里的 `docker-compose.yml`（`build: ./docker`，镜像名 `puppy-stardew-server:local`）在本地构建：`docker compose up -d --build`。
+> **提示**：下面直接使用 GitHub Container Registry（GHCR）上自动构建发布的官方公开镜像 `ghcr.io/amigameow/puppy-stardew-server:latest`（**已内置 HostGuard 1.0.0、Supervisor、Web 面板“房主状态”页与加固启动脚本**，免本地构建，适合 2核2G 云服务器快速部署）。如需使用本仓库完整功能（`./update.sh`、`./backup.sh`、`stardew-init`、`stardew-manager` 或本地自定义构建），请 `git clone` 仓库后执行 `docker compose up -d --build`。
 
 ```bash
 # 创建工作目录
 mkdir -p ~/puppy-stardew && cd ~/puppy-stardew
 
-# 直接创建 docker-compose.yml（使用上游 Docker Hub 镜像，不含 HostGuard）
+# 直接创建 docker-compose.yml（使用官方公开 GHCR 镜像，含完整 HostGuard + Supervisor）
 cat > docker-compose.yml << 'EOF'
-version: '3.8'
 services:
   stardew-server:
-    image: truemanlive/puppy-stardew-server:latest
+    image: ghcr.io/amigameow/puppy-stardew-server:latest
     container_name: puppy-stardew
     restart: unless-stopped
     stdin_open: true
     tty: true
+    stop_grace_period: 40s
     environment:
       - STEAM_USERNAME=${STEAM_USERNAME}
       - STEAM_PASSWORD=${STEAM_PASSWORD}
       - ENABLE_VNC=${ENABLE_VNC:-true}
       # 留空则启动时自动生成随机密码（写入容器内 web-panel/data/vnc_password.txt）
       - VNC_PASSWORD=${VNC_PASSWORD:-}
+      - ENABLE_CRASH_RESTART=${ENABLE_CRASH_RESTART:-true}
+      - HOSTGUARD_ENABLED=${HOSTGUARD_ENABLED:-true}
+      - SUPERVISOR_ENABLED=${SUPERVISOR_ENABLED:-true}
+      - GALLIUM_DRIVER=${GALLIUM_DRIVER:-}
     ports:
       - "24642:24642/udp"
-      - "5900:5900/tcp"
-      - "18642:18642/tcp"
+      - "${VNC_BIND_HOST:-127.0.0.1}:5900:5900/tcp"
+      - "${PANEL_BIND_HOST:-127.0.0.1}:18642:18642/tcp"
     volumes:
       - ./data/saves:/home/steam/.config/StardewValley:rw
       - ./data/game:/home/steam/stardewvalley:rw
